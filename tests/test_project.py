@@ -1001,7 +1001,9 @@ def test_run_site_nodes_csv_writes_a_file_per_node_in_the_order_given(server: _S
     assert [path.name for path in result.outputs] == [f'mast_AUS-11_1hr_node{k}_20230101_20230103.csv' for k in (1, 2)]
     assert all('north=' in url for url in server.requested)
     assert [(node['node'], node['weight']) for node in result.nodes] == [(1, None), (2, None)]
-    assert [(node['lat'], node['lon']) for node in result.nodes] == pytest.approx([(-23.54, 133.36), (-23.43, 133.47)])
+    assert [value for node in result.nodes for value in (node['lat'], node['lon'])] == pytest.approx(
+        [-23.54, 133.36, -23.43, 133.47]
+    )
     assert {'requested_lat', 'distance_km', 'orog'} <= set(result.nodes[0])
     assert result.inputs['selection'] == 'nodes'
     assert result.inputs['nodes'] == [[-23.54, 133.36], [-23.43, 133.47]]
@@ -1104,7 +1106,9 @@ def test_run_site_polygon_summary_lists_the_nodes_used_with_their_weights(server
     assert len(polygon['sha256']) == 64
     assert result.inputs['sub_cell'] is False
     assert result.inputs['covered'] == pytest.approx(1.0)
-    assert [(node['lat'], node['lon']) for node in result.nodes] == pytest.approx([(-23.54, 133.36), (-23.54, 133.47)])
+    assert [value for node in result.nodes for value in (node['lat'], node['lon'])] == pytest.approx(
+        [-23.54, 133.36, -23.54, 133.47]
+    )
     assert [node['weight'] for node in result.nodes] == pytest.approx([0.5, 0.5])
     assert all(0 < node['overlap'] < 1 and node['orog'] and node['distance_km'] > 0 for node in result.nodes)
     assert json.loads(result.summary_path.read_text())['nodes'] == json.loads(json.dumps(result.nodes))
@@ -1124,8 +1128,8 @@ def test_run_site_polygon_smaller_than_a_cell_uses_one_node(server: _Server, tmp
 
     assert result.status == 'ok', result.error
     assert result.inputs['sub_cell'] is True
-    assert [(node['lat'], node['lon'], node['weight']) for node in result.nodes] == pytest.approx(
-        [(-23.54, 133.36, 1.0)]
+    assert [value for node in result.nodes for value in (node['lat'], node['lon'], node['weight'])] == pytest.approx(
+        [-23.54, 133.36, 1.0]
     )
     assert result.inputs['covered'] == pytest.approx(0.75)
 
@@ -1194,7 +1198,7 @@ def test_run_site_polygon_live_edges_on_cell_edges_use_exactly_one_node(domain: 
     result = run_site(Site('live', polygon=polygon), settings)
 
     assert result.status == 'ok', result.error
-    assert [(node['lat'], node['lon']) for node in result.nodes] == pytest.approx([(lats[1], lons[1])])
+    assert [value for node in result.nodes for value in (node['lat'], node['lon'])] == pytest.approx([lats[1], lons[1]])
 
 
 # endregion
