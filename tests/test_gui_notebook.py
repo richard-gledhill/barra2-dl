@@ -1,29 +1,30 @@
-"""This module contains the tests of the shipped GUI notebook, barra2_dl_gui.ipynb, and of the barra2-dl-gui command.
+"""This module contains the tests of the shipped GUI notebook, barra2_dl_gui.ipynb, and of its launcher, launch.py.
 
 The notebook is executed offline: its cells only build the app and show it, and make no request until a button is
-pressed. A core-only environment, without the gui extra, skips the executing tests.
+pressed. An environment without the gui dependency group skips the executing tests.
 """
 
 import importlib.util
+import os
+import runpy
 import sys
 import types
 from pathlib import Path
 from typing import Any
 
+import launch
 import nbclient
 import nbformat
 import pytest
-
-import barra2_dl.gui
-from barra2_dl.gui import NOTEBOOK, main
+from launch import NOTEBOOK, main
 
 # region Test helpers
-GUI = Path(barra2_dl.gui.__file__).parent
+GUI = Path(launch.__file__).parent
 SOURCE = GUI / 'barra2_dl_gui.py'
 SHIPPED = GUI / NOTEBOOK
 needs_toolkit = pytest.mark.skipif(
     any(importlib.util.find_spec(name) is None for name in ('ipywidgets', 'ipyleaflet')),
-    reason='needs the gui extra: pip install "barra2-dl[gui]"',
+    reason='needs the gui dependency group: uv sync --group gui',
 )
 
 
@@ -44,7 +45,7 @@ def test_notebook_matches_its_jupytext_source() -> None:
 
 
 def test_notebook_has_about_five_code_cells() -> None:
-    """The cells only import, build and show: the interface is in barra2_dl.gui.app, where it is tested."""
+    """The cells only import, build and show: the interface is in gui_app, where it is tested."""
     code = [cell for cell in nbformat.read(SHIPPED, as_version=4).cells if cell['cell_type'] == 'code']
 
     assert 2 <= len(code) <= 6
@@ -52,8 +53,9 @@ def test_notebook_has_about_five_code_cells() -> None:
 
 
 @needs_toolkit
-def test_notebook_executes_offline_without_an_error(tmp_path: Path) -> None:
+def test_notebook_executes_offline_without_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every cell runs in a kernel, in a folder of its own, and the last one shows the form and the map."""
+    monkeypatch.setenv('PYTHONPATH', str(GUI))  # as launch does for the kernel of a copy
     notebook = nbformat.read(SHIPPED, as_version=4)
 
     client = nbclient.NotebookClient(notebook, timeout=120, resources={'metadata': {'path': str(tmp_path)}})
@@ -77,6 +79,17 @@ def test_main_no_launch_copies_the_notebook(tmp_path: Path) -> None:
     assert main(['--no-launch', str(folder)]) == 0
 
     assert (folder / NOTEBOOK).read_bytes() == SHIPPED.read_bytes()
+
+
+def test_launcher_runs_as_a_script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Running launch.py, as the docs say to, calls main with the command line and exits with its code."""
+    monkeypatch.setattr(sys, 'argv', ['launch.py', '--no-launch', str(tmp_path)])
+
+    with pytest.raises(SystemExit) as stopped:
+        runpy.run_path(str(GUI / 'launch.py'), run_name='__main__')
+
+    assert stopped.value.code == 0
+    assert (tmp_path / NOTEBOOK).exists()
 
 
 def test_main_does_not_overwrite_an_edited_copy_unless_reset(
@@ -106,7 +119,7 @@ def test_main_defaults_to_a_folder_in_the_current_directory(tmp_path: Path, monk
 def test_main_launches_jupyterlab_on_the_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """After copying, JupyterLab is started on the notebook; here the start is replaced by a recorder."""
     started: list[Path] = []
-    monkeypatch.setattr(barra2_dl.gui, '_launch', started.append)
+    monkeypatch.setattr(launch, '_launch', started.append)
     monkeypatch.setattr(importlib.util, 'find_spec', lambda _name: object())
 
     assert main([str(tmp_path)]) == 0
@@ -117,12 +130,16 @@ def test_main_launches_jupyterlab_on_the_copy(tmp_path: Path, monkeypatch: pytes
 def test_launch_passes_an_absolute_path_that_survives_the_chdir(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A relative folder is made absolute before JupyterLab is started in it, so the path is not applied twice."""
+    """A relative folder is made absolute before JupyterLab is started in it, so the path is not applied twice.
+
+    The kernel finds gui_app through PYTHONPATH, which keeps what was already on it.
+    """
     seen: list[list[str]] = []
     labapp: Any = types.ModuleType('jupyterlab.labapp')
     labapp.LabApp = types.SimpleNamespace(launch_instance=lambda argv: seen.append(argv))
     monkeypatch.setitem(sys.modules, 'jupyterlab', types.ModuleType('jupyterlab'))
     monkeypatch.setitem(sys.modules, 'jupyterlab.labapp', labapp)
+    monkeypatch.setenv('PYTHONPATH', 'mine')
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(importlib.util, 'find_spec', lambda _name: object())
 
@@ -130,9 +147,10 @@ def test_launch_passes_an_absolute_path_that_survives_the_chdir(
 
     assert Path(seen[0][0]).is_absolute()
     assert Path(seen[0][0]).exists()
+    assert os.environ['PYTHONPATH'].split(os.pathsep) == [str(GUI), 'mine']
 
 
-def test_main_without_the_extra_says_how_to_install_it(
+def test_main_without_the_toolkit_says_how_to_install_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A missing toolkit gives the install line and exit code 1, copies nothing, and shows no traceback."""
@@ -140,7 +158,7 @@ def test_main_without_the_extra_says_how_to_install_it(
 
     assert main([str(tmp_path / 'gui')]) == 1
 
-    assert 'pip install "barra2-dl[gui]"' in capsys.readouterr().out
+    assert 'uv sync --group gui' in capsys.readouterr().out
     assert not (tmp_path / 'gui').exists()
 
 

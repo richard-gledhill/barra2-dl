@@ -25,11 +25,11 @@
 # ## Restarting
 #
 # **Load last session** (under Import) restores your sites and settings from the last run. To start the app again,
-# run the cells again, or choose Kernel > Restart Kernel and Run All Cells. To get a fresh copy of this notebook, run
-# `barra2-dl-gui --reset`.
+# run the cells again, or choose Kernel > Restart Kernel and Run All Cells. To get a fresh copy of this notebook,
+# start the GUI with `--reset`.
 
 # %%
-from barra2_dl.gui.app import build_app
+from gui_app import build_app
 
 # %% [markdown]
 # The app keeps its files in this notebook's folder.

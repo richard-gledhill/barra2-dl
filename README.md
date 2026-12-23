@@ -123,16 +123,16 @@ pip install git+https://github.com/richard-gledhill/barra2-dl.git
 
 ### Notebook GUI
 
-To choose sites on a map instead of writing code, install the `gui` extra and start the notebook (it adds JupyterLab, about 140 MB):
-
-Again we recommend installing into a virtual environment. See above for instructions.
+To choose sites on a map instead of writing code, run the notebook GUI. It is not part of the installed package: it runs
+from a clone of the repository with [uv](https://docs.astral.sh/uv/), and adds JupyterLab, about 140 MB:
 
 ```bash
-pip install "barra2-dl[gui] @ git+https://github.com/richard-gledhill/barra2-dl.git"
-barra2-dl-gui
+git clone https://github.com/richard-gledhill/barra2-dl.git
+cd barra2-dl
+uv run --group gui python scripts/gui/launch.py
 ```
 
-`barra2-dl-gui [folder]` copies the notebook into `./barra2-dl-gui` (or the folder you name), never overwriting your copy
+The last line copies the notebook into `./barra2-dl-gui` (or a folder you name after it), never overwriting your copy
 (`--reset` replaces it), and opens JupyterLab on it. The cache, the output and `last_session.json` go in that folder. The [GUI guide](https://richard-gledhill.github.io/barra2-dl/gui/) describes the form, the map and the run summary.
 
 The proposal for a GUI was raised by [atl3b](https://github.com/atl3b)
@@ -145,7 +145,7 @@ Or clone the repository for direct access to the code and/or development (uses [
 ```bash
 git clone https://github.com/richard-gledhill/barra2-dl.git
 cd barra2-dl
-uv sync --all-extras
+uv sync --group gui
 ```
 
 ## Example

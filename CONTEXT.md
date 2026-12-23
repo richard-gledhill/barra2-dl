@@ -148,10 +148,10 @@ One place to get data for, named (the name is the filename prefix) with a point 
 A point is a nearest-node or four-node-average download; a box is an area download.
 _Avoid_: Mast (a mast is one kind of site)
 
-**GUI notebook** (`barra2_dl.gui`, `barra2-dl-gui`):
+**GUI notebook** (`scripts/gui/`):
 The interface: a Jupyter notebook, `barra2_dl_gui.ipynb`, that shows an ipywidgets form and an ipyleaflet map and
-runs the project engine on them. `barra2-dl-gui` copies it into a folder and starts JupyterLab there. Installed with the
-`gui` extra; the library never imports it.
+runs the project engine on them. `scripts/gui/launch.py` copies it into a folder and starts JupyterLab there. It runs from
+a clone with the `gui` dependency group; it is not in the published package and the library never imports it.
 _Avoid_: The app, the web app (it runs in JupyterLab on the analyst's machine; there is no server of ours)
 
 **Session**:

@@ -384,14 +384,16 @@ doesn't, set them in Windographer's Configure Dataset dialog after importing.
 
 ## Notebook GUI
 
-To choose sites on a map instead of writing code, install the `gui` extra and start the notebook:
+To choose sites on a map instead of writing code, run the notebook GUI from a clone of the repository (it needs
+[uv](https://docs.astral.sh/uv/) and is not part of the installed package):
 
 ```bash
-pip install "barra2-dl[gui] @ git+https://github.com/richard-gledhill/barra2-dl.git"
-barra2-dl-gui
+git clone https://github.com/richard-gledhill/barra2-dl.git
+cd barra2-dl
+uv run --group gui python scripts/gui/launch.py
 ```
 
-`barra2-dl-gui [folder]` copies the notebook into `./barra2-dl-gui` (or the folder you name), never overwriting your
+The last line copies the notebook into `./barra2-dl-gui` (or a folder you name after it), never overwriting your
 copy, and opens JupyterLab on it. Run all the cells, then:
 
 1. Drag the mast to your site, or type its latitude and longitude. Draw a polygon to add an area.
@@ -407,7 +409,7 @@ shares with a project file in the [project-file reference](project-file.md). The
 ## Project file
 
 A project file runs several sites with the same settings, and can be a more convenient way to downloaded
-data for a set of masts, a project or projects. It can also be imported into the barra2-dl-gui.
+data for a set of masts, a project or projects. It can also be imported into the notebook GUI.
 
 It is TOML, with a
 `[settings]` table and one `[[site]]` table per mast, point or area (`scripts/example_project.toml`):

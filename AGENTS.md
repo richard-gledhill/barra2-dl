@@ -41,9 +41,9 @@ override any default paths in skills or commands:
 Dependency management is via uv.
 
 ```bash
-uv sync --all-extras      # install deps, dev and docs groups and the gui extra (run with `uv run <cmd>`)
-make install              # uv sync --all-extras; uv run pre-commit install
-make lint                 # pre-commit run -a (incl. ruff check + ruff format); mypy src/barra2_dl tests; deptry src
+uv sync --group gui       # install deps and the dev, docs and gui groups (run with `uv run <cmd>`)
+make install              # uv sync --group gui; uv run pre-commit install
+make lint                 # pre-commit run -a (incl. ruff check + ruff format); mypy src/barra2_dl tests scripts/gui; deptry src
 make check                 # lockfile check; lint; uv pip check (what CI's `quality` job runs)
 make test                 # uv run python -m pytest --doctest-modules --cov --cov-report=term-missing
 make build                # uv build: sdist and wheel into dist/
@@ -59,7 +59,7 @@ Running things individually:
 ```bash
 uv run pytest tests/test_download.py            # single test file
 uv run pytest tests/test_download.py::test_name  # single test
-uv run mypy src/barra2_dl tests                  # type check
+uv run mypy src/barra2_dl tests scripts/gui      # type check
 uv run ruff check --exit-non-zero-on-fix          # ruff lint
 uv run ruff format --check --diff                 # ruff format check
 uv run deptry src                                 # unused/missing dependency check
@@ -124,12 +124,12 @@ There is no class-based orchestrator — callers (see `scripts/example_barra2_dl
    one place `mapping` reaches `download`, through a function-level import because
    `download` imports `mapping`.
 
-6. **`gui/`** — the notebook GUI, installed with the `gui` extra (ipywidgets, ipyleaflet, JupyterLab). `gui/__init__.py` is
-   `main` (the `barra2-dl-gui` command: copy the notebook, start JupyterLab) and imports no toolkit; `gui/app.py` is
-   `build_app() -> GuiApp`, the widgets and state, with the handlers as functions over it; `barra2_dl_gui.py` is the
-   jupytext source of the shipped `barra2_dl_gui.ipynb`, and a test fails if the two differ. The library never imports
-   `gui`, and `gui` imports only `__all__` names and `globals` constants. Its tests (`tests/test_gui.py`) use the fake
-   NCSS server in `tests/fake_ncss.py` and need the extra (`uv sync --all-extras`).
+The notebook GUI is outside the package, in `scripts/gui/` (ADR-006), and needs the `gui` dependency group (ipywidgets,
+ipyleaflet, JupyterLab). `launch.py` copies the notebook, starts JupyterLab and imports no toolkit; `gui_app.py` is
+`build_app() -> GuiApp`, the widgets and state, with the handlers as functions over it; `barra2_dl_gui.py` is the
+jupytext source of the shipped `barra2_dl_gui.ipynb`, and a test fails if the two differ. The library never imports the
+GUI, and the GUI imports only `__all__` names and `globals` constants. It is linted, type-checked and covered like `src`,
+unlike the rest of `scripts/`. Its tests (`tests/test_gui.py`) use the fake NCSS server in `tests/fake_ncss.py`.
 
 End-to-end usage lives in `scripts/example_barra2_dl_csv.py` and `scripts/example_barra2_dl_netcdf.py` (each also as a
 Jupyter notebook of the same name, via jupytext `#%%` cell markers; keep each pair in step):

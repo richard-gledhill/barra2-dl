@@ -1,6 +1,7 @@
 # ADR-005: The GUI is a Jupyter notebook of ipywidgets and ipyleaflet
 
-Status: Proposed (the owner chose the notebook on 2026-11-02; accepted when this ADR merges)
+Status: Proposed (the owner chose the notebook on 2026-11-02; accepted when this ADR merges). The layout of `gui/`, the `gui` extra
+and the `barra2-dl-gui` command are superseded by [ADR-006](ADR-006-gui-outside-the-package.md); the toolkit choice stands.
 
 ## Context
 

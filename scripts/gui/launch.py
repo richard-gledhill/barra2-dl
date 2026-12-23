@@ -1,7 +1,8 @@
-"""The notebook GUI of barra2-dl, installed with the gui extra: pip install "barra2-dl[gui]".
+"""Start the notebook GUI from a clone of the repository: uv run --group gui python scripts/gui/launch.py.
 
-Importing this package loads no GUI toolkit. barra2-dl-gui (main) copies the notebook into a folder and starts
-JupyterLab on it; the interface code is in barra2_dl.gui.app, which needs ipywidgets and ipyleaflet.
+main copies the notebook into a folder and starts JupyterLab on it, so the shipped notebook is never edited in place.
+Importing this module loads no GUI toolkit; the interface code is in gui_app, which needs ipywidgets and ipyleaflet.
+The GUI is not part of the published package (ADR-006).
 """
 
 import argparse
@@ -10,7 +11,6 @@ import logging
 import os
 import sys
 from collections.abc import Sequence
-from importlib import resources
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -18,13 +18,14 @@ logger.addHandler(logging.NullHandler())
 
 __all__ = ['main']
 
+HERE = Path(__file__).resolve().parent
 NOTEBOOK = 'barra2_dl_gui.ipynb'
 DEFAULT_FOLDER = 'barra2-dl-gui'
 TOOLKIT = ('ipywidgets', 'ipyleaflet', 'jupyterlab')
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Copy the GUI notebook into a folder and start JupyterLab on it; this is the barra2-dl-gui command.
+    """Copy the GUI notebook into a folder and start JupyterLab on it.
 
     An existing copy is never overwritten, so the analyst's edits survive; --reset replaces it with the shipped one.
     The cache, the output and last_session.json default to the same folder.
@@ -33,10 +34,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         argv (Sequence[str] | None): The command line without the program name. Default sys.argv[1:].
 
     Returns:
-        int: 0 on success, 1 if the gui extra is not installed.
+        int: 0 on success, 1 if the gui dependency group is not installed.
     """
     parser = argparse.ArgumentParser(
-        prog='barra2-dl-gui', description='Copy the GUI notebook into a folder and start JupyterLab on it.'
+        prog='launch.py', description='Copy the GUI notebook into a folder and start JupyterLab on it.'
     )
     parser.add_argument(
         'folder', nargs='?', default=DEFAULT_FOLDER, help=f'where to put the notebook (default ./{DEFAULT_FOLDER})'
@@ -49,7 +50,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.no_launch:
         missing = [name for name in TOOLKIT if importlib.util.find_spec(name) is None]
         if missing:
-            _say(f'The GUI needs {", ".join(missing)}. Install it with:  pip install "barra2-dl[gui]"')
+            _say(f'The GUI needs {", ".join(missing)}. Install it with:  uv sync --group gui')
             return 1
     notebook = _copy_notebook(Path(args.folder), reset=args.reset)
     if not args.no_launch:
@@ -70,15 +71,23 @@ def _copy_notebook(folder: Path, *, reset: bool) -> Path:
     if target.exists() and not reset:
         _say(f'Kept your copy of {target}. Use --reset to replace it with the shipped notebook.')
     else:
-        target.write_bytes((resources.files('barra2_dl.gui') / NOTEBOOK).read_bytes())
+        target.write_bytes((HERE / NOTEBOOK).read_bytes())
         _say(f'Wrote {target}.')
     return target
 
 
 def _launch(notebook: Path) -> None:
-    """Start JupyterLab on the notebook, in its folder so the cache and output land beside it."""
+    """Start JupyterLab on the notebook, in its folder so the cache and output land beside it.
+
+    The copy is outside this folder, so PYTHONPATH tells its kernel where gui_app is.
+    """
     from jupyterlab.labapp import LabApp
 
     path = notebook.resolve()  # before the chdir: a relative folder would otherwise be applied twice
+    os.environ['PYTHONPATH'] = os.pathsep.join(filter(None, [str(HERE), os.environ.get('PYTHONPATH')]))
     os.chdir(path.parent)
     LabApp.launch_instance(argv=[str(path)])
+
+
+if __name__ == '__main__':
+    sys.exit(main())
