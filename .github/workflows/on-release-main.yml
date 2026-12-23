@@ -18,6 +18,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
+      # Keep the default shallow clone: the changelog action runs `git fetch --unshallow`
+      # itself, which fails on a full clone (fetch-depth: 0).
       - name: Check out
         uses: actions/checkout@v7
         with:
@@ -25,6 +27,26 @@ jobs:
 
       - name: Set up the environment
         uses: ./.github/actions/setup-python-env
+
+      # pyproject.toml is the only place the version is written, so the tag must match it.
+      # A manual redeploy has no release tag to check.
+      - name: Check the release tag matches the project version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(uv version --short)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Release tag $TAG doesn't match the pyproject.toml version $version (expected v$version)"
+            exit 1
+          fi
+
+      # Generated here rather than committed, because main requires the ci-ok check.
+      # docs/changelog.md includes it, so only the published site has the latest entries.
+      - name: Generate Changelog
+        uses: smichard/conventional_changelog@2.0.11
+        with:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build documentation
         run: uv run mkdocs build --clean

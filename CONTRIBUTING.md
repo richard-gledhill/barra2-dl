@@ -82,7 +82,7 @@ Before submitting your code please do the following steps:
 4. Edit documentation if you have changed something significant
 5. Write [Conventional Commits](https://www.conventionalcommits.org/) messages
    (e.g. `fix: ...`, `feat: ...`, `docs: ...`). Do not edit `CHANGELOG.md` by hand:
-   it is regenerated from the commit history on every push to `main`
+   the release workflow regenerates it from the commit history for the published docs
 6. Run `pytest` again to make sure it is still working
 7. Run `mypy` to ensure that types are correct
 8. Run `ruff check` and `ruff format --check` to ensure that style is correct
