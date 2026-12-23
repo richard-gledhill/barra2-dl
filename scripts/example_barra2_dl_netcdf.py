@@ -95,7 +95,7 @@ urlfilenames = barra2_dl.download.point_data_urlfilenames(
     freq = freq,
     node_selection = node_selection,
 )
-# Use download_multithread (4 parallel downloads by default, set with workers=) or download_serial
+# Use download_multithread (one parallel download per CPU but one, or set workers=) or download_serial
 barra2_dl.download.download_multithread(urlfilenames, cache_dir)
 #%% md
 # THREDDS serves only the latest data, so record which dataset version each variable came from. This makes one small

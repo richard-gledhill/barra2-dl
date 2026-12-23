@@ -31,9 +31,9 @@ The `[settings]` table holds what a run does. `start` and `end` are required; ev
 | `download` | text | `"netcdf4"` | The download format: `"netcdf4"`, or `"csv"` for a nearest-node point site with csv output |
 | `cache` | text | `"cache"` | Folder for downloaded files, relative to the project file |
 | `out` | text | `"output"` | Folder for outputs and run summaries, relative to the project file |
-| `workers` | whole number | `4` | Parallel downloads, at least 1 |
+| `workers` | whole number | CPUs less one | Parallel downloads, at least 1. The default is worked out on the machine that runs the project |
 
-The GUI form defaults `format` to `"netcdf"` and `out` to `out`, and has no `download` or `workers` box.
+The GUI form defaults `format` to `"netcdf"` and `out` to `out`, and has no `download` box. Its **Parallel downloads** box is `workers`.
 
 ## Site keys
 

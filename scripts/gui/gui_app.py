@@ -24,7 +24,7 @@ import pandas as pd
 from ipyleaflet import AwesomeIcon, CircleMarker, DivIcon, GeomanDrawControl, Map, Marker
 
 from barra2_dl import globals as barra2_globals
-from barra2_dl.download import preset_variables
+from barra2_dl.download import default_workers, preset_variables
 from barra2_dl.globals import (
     BARRA2_DOMAINS,
     BARRA2_FREQS,
@@ -218,6 +218,11 @@ def build_app(folder: str | Path | None = None, *, plan_refresh: float = PLAN_RE
         'format': w.Dropdown(options=list(BARRA2_OUTPUT_FORMATS), value='netcdf', description='Output'),
         'cache': w.Text(value=str(base / 'cache'), description='Cache folder'),
         'out': w.Text(value=str(base / 'out'), description='Output folder'),
+        'workers': w.Text(
+            placeholder=f'blank: {default_workers()} on this machine',
+            description='Parallel downloads',
+            style={'description_width': 'initial'},
+        ),
     }
     place: dict[str, Any] = {
         'name': w.Text(value=first.name, description='Name'),
@@ -590,6 +595,16 @@ def _folder(app: GuiApp, text: str, default: str) -> Path:
     return app.folder / (text.strip() or default)
 
 
+def _workers(text: str) -> int | None:
+    """The parallel downloads from the form: None when blank, 0 (which validation rejects) when not a number."""
+    if not text.strip():
+        return None
+    try:
+        return int(text)
+    except ValueError:
+        return 0
+
+
 def _settings(app: GuiApp) -> Settings:
     """The shared settings from the form; a cleared date reads as year 1900 so that validation reports it."""
     values = {key: widget.value for key, widget in app.shared_fields.items()}
@@ -603,6 +618,7 @@ def _settings(app: GuiApp) -> Settings:
         format=values['format'],
         cache=_folder(app, values['cache'], 'cache'),
         out=_folder(app, values['out'], 'out'),
+        workers=_workers(values['workers']),
     )
 
 
@@ -870,13 +886,14 @@ def _on_domain(app: GuiApp, domain: str) -> None:
 
 
 def _on_site_edit(app: GuiApp) -> None:
-    """The name, latitude or longitude box was edited: the site takes it, the marker follows, and moved nodes go."""
+    """A name or place box was edited: the site takes it, the marker and map follow a new place, and its nodes go."""
     if app.loading:
         return
     site = _active(app)
     place = (app.site_fields['lat'].value, app.site_fields['lon'].value)
     if place != (site.lat, site.lon):
         site.forget_nodes()
+        app.fmap.center = place
     new_name = app.site_fields['name'].value
     if new_name != site.name and site.name in app.results:
         app.results[new_name] = app.results.pop(site.name)
@@ -1015,6 +1032,7 @@ def _apply_project(app: GuiApp, project: Project, name: str, active: int = 0) ->
         if settings.node_selection in SELECTIONS:
             fields['node_selection'].value = settings.node_selection
         fields['cache'].value, fields['out'].value = str(settings.cache), str(settings.out)
+        fields['workers'].value = '' if settings.workers is None else str(settings.workers)
     finally:
         app.loading = False
     _show_sites(app, imported, area, min(active, len(imported) - 1))

@@ -6,6 +6,7 @@ analyst's clicks would. A core-only environment, without the gui dependency grou
 
 import csv
 import json
+import os
 import shutil
 import time
 from collections.abc import Iterator
@@ -127,6 +128,18 @@ def test_build_app_again_stops_the_first_apps_timer(monkeypatch: pytest.MonkeyPa
 
 
 # region find, toggle and the masts
+def test_gui_typed_location_recentres_the_map(app: Any) -> None:
+    """Typing a latitude or longitude centres the map on the mast; dragging it or renaming it leaves the map alone."""
+    app.site_fields['lat'].value = -31.5
+    app.site_fields['lon'].value = 147.3
+    assert tuple(app.fmap.center) == (-31.5, 147.3)
+    assert tuple(app.markers[0].location) == (-31.5, 147.3)
+
+    gui.moved(app, 0, (-31.4, 147.4))
+    app.site_fields['name'].value = 'renamed'
+    assert tuple(app.fmap.center) == (-31.5, 147.3)
+
+
 def test_gui_form_nodes_and_masts(app: Any) -> None:
     """Nodes, validation, a moved mast and a second mast; both masts run."""
     gui.find(app)
@@ -418,10 +431,55 @@ def test_gui_loads_the_last_session_and_carries_on(app: Any, monkeypatch: pytest
     second.close()
 
 
+def test_gui_workers_box_is_imported_and_saved_with_the_session(app: Any, tmp_path: Path) -> None:
+    """A project's workers fills the box and is saved with the session; a project without it clears the box."""
+    text = PROJECT.split('[[site]]')[0] + '[[site]]\nname = "a"\nlat = -23.55\nlon = 133.40\n'
+    with_workers = text.replace('[settings]\n', '[settings]\nworkers = 3\n')
+
+    gui.import_from_upload(app, [_upload('project.toml', with_workers.encode())])
+    assert app.shared_fields['workers'].value == '3'
+    gui.start(app, [0])
+    app.wait()
+    assert json.loads((tmp_path / gui.SESSION_FILE).read_text(encoding='utf-8'))['settings']['workers'] == 3
+
+    gui.import_from_upload(app, [_upload('project.toml', text.encode())])
+    assert app.shared_fields['workers'].value == ''
+    gui.load_session(app)
+    assert app.shared_fields['workers'].value == '3'
+
+
 # endregion
 
 
 # region the run
+@pytest.mark.parametrize(('typed', 'used'), [('', 6), (' 2 ', 2)])
+def test_gui_run_uses_the_workers_box(app: Any, monkeypatch: pytest.MonkeyPatch, typed: str, used: int) -> None:
+    """A run uses the number typed, or the machine's default when the box is blank, which the session leaves out."""
+    monkeypatch.setattr(os, 'cpu_count', lambda: 7)
+    app.shared_fields['workers'].value = typed
+
+    gui.start(app, [0])
+    app.wait()
+
+    (summary,) = (app.folder / 'out').glob('*_run_summary.json')
+    assert json.loads(summary.read_text(encoding='utf-8'))['inputs']['workers'] == used
+    session = json.loads((app.folder / gui.SESSION_FILE).read_text(encoding='utf-8'))
+    assert ('workers' in session['settings']) is bool(typed)
+
+
+@pytest.mark.parametrize('typed', ['0', '-1', '2.5', 'many'])
+def test_gui_workers_box_rejects_what_is_not_a_count(app: Any, typed: str) -> None:
+    """Anything but a whole number of at least 1 is reported and blocks a run until it is cleared."""
+    app.shared_fields['workers'].value = typed
+    assert 'workers: Use a whole number, at least 1.' in app.problems_box.value
+    assert app.shared_fields['workers'].layout.border_top == f'2px solid {gui.RED}'
+    assert app.run_button.disabled
+
+    app.shared_fields['workers'].value = ''
+    assert not app.problems_box.value
+    assert not app.run_button.disabled
+
+
 def test_gui_run_selected_site_only(app: Any) -> None:
     """Run selected site runs the active site alone, and leaves the other site's result as it was."""
     gui.add_site(app)
