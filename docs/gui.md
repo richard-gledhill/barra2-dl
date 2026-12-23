@@ -68,19 +68,20 @@ and for a mast a **Latitude** and **Longitude**. An area has no place boxes: its
 | Mast nodes | `nearest`: the one node nearest the mast. `average4`: the four nodes around it, averaged with inverse-distance weights. Greyed out for an area, and for a mast whose nodes you have chosen |
 | Output | `netcdf` (the form's default) or `csv`. An area can only be written as `netcdf` |
 | Cache folder, Output folder | See [Where the files go](#where-the-files-go) |
+| Parallel downloads | How many files to download at once. Blank uses the default, one fewer than the CPUs of your machine. Type a smaller number to put less load on your connection or the server |
 
 A box with a problem gets a red border, and every problem is listed in red under the map with the site it belongs to.
 A run does not start while a problem remains. Problems are found before any request, for example `20min` on `AUS-11`,
 a preset the frequency does not have, an area as `csv`, or two sites with the same name.
 
-The form does not set the number of parallel downloads (4) or the download format (netCDF4). A project file can.
+The form does not set the download format (netCDF4). A project file can, but the GUI ignores it on import.
 
 ## The map
 
 The map starts on a mast near Alice Springs. The map's tiles are OpenStreetMap, fetched by your browser; heavy or
 commercial use needs a tile provider that allows it.
 
-**Masts.** Drag a mast to move it, or type its latitude and longitude. Click a marker to make that site the current one.
+**Masts.** Drag a mast to move it, or type its latitude and longitude, which centres the map on it. Click a marker to make that site the current one.
 The current mast is black and the others light grey. Moving a mast forgets the nodes you found for it, because they were
 for the old place.
 
@@ -169,8 +170,10 @@ The GUI is in `scripts/gui/`: `launch.py` is the command above, `gui_app.py` is 
 `barra2_dl_gui.py`. Edit the `.py` file, then regenerate the notebook; a test fails if the two differ:
 
 ```bash
-uv run jupytext --to ipynb scripts/gui/barra2_dl_gui.py
+uv run jupytext --update --to ipynb scripts/gui/barra2_dl_gui.py
 ```
+
+`--update` keeps the notebook's kernel setting; without it, JupyterLab asks which kernel to use.
 
 Then start the GUI with `--reset` to replace your copy. The tests use a fake NCSS server and need the `gui` dependency
 group, so without `uv sync --group gui` most of them are skipped.

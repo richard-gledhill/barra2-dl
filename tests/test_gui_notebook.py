@@ -44,6 +44,11 @@ def test_notebook_matches_its_jupytext_source() -> None:
     assert _cells(nbformat.read(SHIPPED, as_version=4)) == _cells(jupytext.read(SOURCE))
 
 
+def test_notebook_names_its_kernel() -> None:
+    """Without a kernelspec JupyterLab asks for a kernel, and may offer one that can't import the GUI."""
+    assert nbformat.read(SHIPPED, as_version=4).metadata['kernelspec']['name'] == 'python3'
+
+
 def test_notebook_has_about_five_code_cells() -> None:
     """The cells only import, build and show: the interface is in gui_app, where it is tested."""
     code = [cell for cell in nbformat.read(SHIPPED, as_version=4).cells if cell['cell_type'] == 'code']
