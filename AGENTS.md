@@ -68,16 +68,18 @@ uv run pre-commit run -a                          # all pre-commit hooks (ruff +
 
 Notes on test config (`pyproject.toml` `[tool.pytest.ini_options]`):
 - `--doctest-modules` is enabled, so docstring doctests in `src/barra2_dl/*.py` are collected and run as tests too.
-- Coverage is configured in `[tool.coverage.*]` and reported by `make test` (`--cov`), not enforced. It is not in
-  `addopts`, so a bare `pytest` run does not collect it.
+- Coverage is configured in `[tool.coverage.*]` and reported by `make test` (`--cov`), which fails below 95%
+  (`fail_under`). It is not in `addopts`, so a bare `pytest` run does not collect it.
 - Tests that hit the real THREDDS server are skipped unless `BARRA2_LIVE=1`; everything else runs offline with
   `requests.get` faked.
 - `pytest-randomly` *is* active — it's an autoloading pytest plugin, so test order is randomized every run even without an explicit `addopts` entry (seed is printed at the top of each run).
 
-CI (`.github/workflows/main.yml`) runs three jobs: `quality` (pre-commit incl.
-ruff, mypy, deptry, lockfile/pip checks), `tests-and-type-check` (pytest + mypy,
-matrixed over Python 3.12–3.14), and `check-docs` (`mkdocs build -s`).
-`.github/workflows/on-release-main.yml` deploys the MkDocs site to GitHub Pages
+CI (`.github/workflows/main.yml`) runs `quality` (pre-commit incl.
+ruff, mypy, deptry, lockfile/pip checks), `tests-and-type-check` (`make test` + mypy,
+matrixed over Python 3.12–3.14; a docs-only PR runs `quick-tests`, `make test` once, instead),
+and `check-docs` (`mkdocs build -s`). `ci-ok` aggregates them and is the only required check.
+`.github/workflows/on-release-main.yml` checks that the release tag matches the `pyproject.toml`
+version, regenerates the changelog and deploys the MkDocs site to GitHub Pages
 on a published GitHub release (requires Pages enabled via Settings → Pages →
 Source: GitHub Actions).
 
@@ -177,7 +179,7 @@ These are for fast iteration; they don't replace full verification.
 
 ```bash
 make check   # uv lock --locked, pre-commit run -a, mypy, deptry, uv pip check
-make test    # uv run python -m pytest --doctest-modules --cov (coverage reported, not enforced)
+make test    # uv run python -m pytest --doctest-modules --cov (fails below 95% coverage)
 ```
 
 - If pre-commit auto-fixes files, review the changes and rerun `make check`.

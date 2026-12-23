@@ -2,7 +2,7 @@ name: Main
 
 # Runs on every change, so `ci-ok`, the ruleset's only required check, always reports (a
 # workflow skipped by a path filter reports nothing). Docs-only PRs (root Markdown or docs/)
-# skip the test matrix.
+# skip the test matrix and run the tests once instead, as some tests read the docs.
 on:
   push:
     branches:
@@ -73,6 +73,26 @@ jobs:
       - name: Run checks
         run: make check
 
+  quick-tests:
+    # Docs-only PRs still run the tests once: tests/test_docs.py reads docs/project-file.md.
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up the environment
+        uses: ./.github/actions/setup-python-env
+        with:
+          no-group: docs
+          extras: 'true'
+
+      - name: Run tests
+        run: make test
+
   tests-and-type-check:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -95,7 +115,7 @@ jobs:
           extras: 'true'
 
       - name: Run tests
-        run: uv run pytest
+        run: make test
 
       - name: Check typing
         run: uv run mypy src/barra2_dl tests
@@ -122,7 +142,7 @@ jobs:
     # blocks merging. It runs even when a job it needs fails, and passes only if `changes`
     # succeeded and every other job passed or was skipped.
     if: always() && github.event.pull_request.draft != true
-    needs: [changes, quality, tests-and-type-check, check-docs]
+    needs: [changes, quality, quick-tests, tests-and-type-check, check-docs]
     runs-on: ubuntu-latest
     steps:
       - name: Check every job passed or was skipped

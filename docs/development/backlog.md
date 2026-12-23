@@ -50,7 +50,6 @@ fail loudly once the bug is fixed, so remove the `xfail` in the same change.
 
 ## Tooling and process (from the scratch-cookiecutter-uv template review)
 
-- Set a coverage threshold (`fail_under`) now that coverage is 100%.
 - Turn on `disallow_untyped_defs` in mypy, module by module.
 - After the CI gate PR merges, update the `main` branch ruleset to require only `ci-ok`.
 - Enable "Automatically delete head branches" in the repository settings.
