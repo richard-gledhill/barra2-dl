@@ -2,7 +2,6 @@
 
 import ast
 import importlib
-import importlib.util
 import multiprocessing
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -13,9 +12,10 @@ import pytest
 import barra2_dl
 
 SRC = Path(barra2_dl.__file__).parent
-INTERFACES = [*SRC.glob('gui/**/*.py'), *SRC.glob('cli.py')]
-# the interface layers, and the toolkits the optional gui extra may bring
-INTERFACE_MODULES = ('barra2_dl.gui', 'barra2_dl.cli')
+GUI = Path(__file__).parent.parent / 'scripts' / 'gui'
+INTERFACES = [*GUI.glob('*.py'), *SRC.glob('cli.py')]
+# the interface layers, and the toolkits the gui dependency group brings
+INTERFACE_MODULES = ('gui_app', 'launch', 'barra2_dl.gui', 'barra2_dl.cli')
 TOOLKITS = ('ipywidgets', 'ipyleaflet', 'jupyterlab', 'IPython')
 MODULES = ['convert', 'download', 'globals', 'mapping', 'merge', 'project']
 
@@ -80,28 +80,28 @@ def _loaded_interfaces() -> list[str]:
     return [m for m in sys.modules if m.split('.')[0] in TOOLKITS or m in INTERFACE_MODULES]
 
 
-def _loaded_toolkits_after_importing_gui() -> list[str]:
-    """Run in a fresh interpreter: the toolkit modules loaded once barra2_dl.gui is imported."""
-    importlib.import_module('barra2_dl.gui')
+def _loaded_toolkits_after_importing_the_launcher() -> list[str]:
+    """Run in a fresh interpreter: the toolkit modules loaded once the GUI launcher is imported."""
+    importlib.import_module('launch')
 
     return [m for m in sys.modules if m.split('.')[0] in TOOLKITS]
 
 
-def test_importing_the_gui_package_loads_no_toolkit() -> None:
-    """Importing barra2_dl.gui, which main needs to tell a missing extra from a present one, loads no toolkit."""
+def test_importing_the_gui_launcher_loads_no_toolkit() -> None:
+    """Importing the launcher, which has to tell a missing toolkit from a present one, loads no toolkit."""
     with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context('spawn')) as pool:
-        assert pool.submit(_loaded_toolkits_after_importing_gui).result() == []
+        assert pool.submit(_loaded_toolkits_after_importing_the_launcher).result() == []
 
 
 def test_importing_the_package_loads_no_interface_or_toolkit() -> None:
-    """Import barra2_dl works without the gui extra: in a fresh interpreter it loads no gui, cli or toolkit module."""
+    """Import barra2_dl works without the gui group: in a fresh interpreter it loads no gui, cli or toolkit module."""
     with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context('spawn')) as pool:
         assert pool.submit(_loaded_interfaces).result() == []
 
 
 @pytest.mark.parametrize('path', sorted(SRC.glob('*.py')), ids=lambda path: path.name)
 def test_library_modules_do_not_import_an_interface_or_toolkit(path: Path) -> None:
-    """No library or engine module imports barra2_dl.gui, barra2_dl.cli or a GUI toolkit."""
+    """No library or engine module imports the GUI, barra2_dl.cli or a GUI toolkit."""
     names = []
     for node in _imports(path):
         if isinstance(node, ast.Import):
@@ -114,11 +114,14 @@ def test_library_modules_do_not_import_an_interface_or_toolkit(path: Path) -> No
     assert offending == []
 
 
-@pytest.mark.parametrize('path', INTERFACES, ids=lambda path: str(path.relative_to(SRC)))
+def test_interfaces_include_the_gui() -> None:
+    """The GUI files are found, so the check below can't pass by having nothing to check."""
+    assert {'gui_app.py', 'launch.py', 'barra2_dl_gui.py'} <= {path.name for path in INTERFACES}
+
+
+@pytest.mark.parametrize('path', INTERFACES, ids=lambda path: path.name)
 def test_interfaces_import_only_declared_names(path: Path) -> None:
     """An interface imports only names a module lists in __all__, plus constants from globals."""
-    if path.name in ('app.py', 'barra2_dl_gui.py') and importlib.util.find_spec('ipywidgets') is None:
-        pytest.skip('the gui extra is not installed')
     assert _undeclared_imports(path) == []
 
 

@@ -10,7 +10,7 @@ Only the owner changes this file. Never weaken it to make a change pass.
 A change is done only when both pass on a clean tree:
 
 - `make check`: `uv lock --locked`, `pre-commit run -a` (file hygiene, `ruff check`, `ruff format`),
-  `mypy src/barra2_dl tests`, `deptry src` and `uv pip check`.
+  `mypy src/barra2_dl tests scripts/gui`, `deptry src` and `uv pip check`.
 - `make test`: `pytest --doctest-modules --cov --cov-report=term-missing` (fails if total coverage is under 95%).
 
 CI runs these as the `quality` and `tests-and-type-check` jobs, plus `check-docs` (`mkdocs build -s`). The `ci-ok`
@@ -47,5 +47,6 @@ group, and documentation tooling in `docs`. `deptry src` must be clean without i
 
 ## Coverage
 
-Coverage is measured with `pytest-cov` (`[tool.coverage.*]` in `pyproject.toml`, branch coverage on `src`).
+Coverage is measured with `pytest-cov` (`[tool.coverage.*]` in `pyproject.toml`, branch coverage on `src` and
+`scripts/gui`).
 `make test` and CI fail if total coverage is under 95% (`fail_under`). Don't lower the threshold to make a change pass.

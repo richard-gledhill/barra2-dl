@@ -15,8 +15,8 @@ inputs:
     required: false
     default: ""
 
-  extras:
-    description: "Set to true to install every optional extra (the GUI toolkit)"
+  gui:
+    description: "Set to true to install the gui dependency group (the GUI toolkit)"
     required: false
     default: "false"
 
@@ -46,5 +46,5 @@ runs:
       shell: bash
 
     - name: Install Python dependencies
-      run: uv sync --frozen ${{ inputs.extras == 'true' && '--all-extras' || '' }}
+      run: uv sync --frozen ${{ inputs.gui == 'true' && '--group gui' || '' }}
       shell: bash

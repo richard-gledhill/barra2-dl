@@ -9,40 +9,27 @@ a [project file](project-file.md).
 
 ## Install and start
 
-barra2-dl is not published on PyPI yet, so install the `gui` extra from GitHub (Python 3.12 or later; the extra adds
-JupyterLab, about 140 MB):
+The GUI is not part of the installed package: it runs from a clone of the repository. You need
+[Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python and
+everything else (JupyterLab and the other GUI packages add about 140 MB):
 
 ```bash
-pip install "barra2-dl[gui] @ git+https://github.com/richard-gledhill/barra2-dl.git"
-```
-We recommend installing into a virtual environment.
-
-```bash
-# 1. Create the virtual environment (named .venv)
-python -m venv .venv
-
-# 2. Activate it
-# On Windows (Command Prompt):
-.venv\Scripts\activate
-# On Windows (PowerShell):
-.venv\Scripts\Activate.ps1
-# On macOS / Linux:
-source .venv/bin/activate
-
-# 3. Now run your install inside the virtual environment
-pip install "barra2-dl[gui] @ git+https://github.com/richard-gledhill/barra2-dl.git"
+git clone https://github.com/richard-gledhill/barra2-dl.git
+cd barra2-dl
+uv run --group gui python scripts/gui/launch.py
 ```
 
-...and to run:
+Next time, run only the last line, from the `barra2-dl` folder. `git pull` updates the GUI. Without Git, download the
+repository from GitHub (Code > Download ZIP), extract it and run the last line in the extracted folder.
 
-```bash
-barra2-dl-gui
-```
+The command copies the notebook `barra2_dl_gui.ipynb` into `./barra2-dl-gui` and opens JupyterLab on it. Add a folder
+name to put it somewhere else. It never overwrites a copy that is already there, so your edits survive; `--reset`
+replaces the notebook with the shipped one, and `--no-launch` copies it and stops. Always start the notebook with this
+command: it tells the copy where to find the GUI code.
 
-`barra2-dl-gui [folder]` copies the notebook `barra2_dl_gui.ipynb` into the folder (default `./barra2-dl-gui`) and opens
-JupyterLab on it. It never overwrites a copy that is already there, so your edits survive; `barra2-dl-gui --reset`
-replaces the notebook with the shipped one, and `--no-launch` copies it and stops. If the extra is not installed, the
-command says so and prints the install line.
+If you used the earlier `barra2-dl-gui` command, a notebook it made stops at its first cell with
+`No module named 'barra2_dl.gui'`. Run the command above once with `--reset`, and with your folder's name if you chose
+one. Your cache, output and `last_session.json` are kept.
 
 In the notebook, choose Run > Run All Cells. The three code cells import the app, build it and show it; the form and
 the map appear under the last cell. Run the cells again, or choose Kernel > Restart Kernel and Run All Cells, to start
@@ -175,36 +162,15 @@ Choose `AUST-04` when you want its finer grid (about 4 km against 11 km) or its 
 an error when the nodes are looked up. The validation found that modelled power can differ noticeably from observed
 power at times, so check the data against measurements where you have them.
 
-## Run the GUI from a clone
+## Change the GUI
 
-To run the GUI from a clone of the repository, install the `gui` extra with the development dependencies, then start
-it through `uv`:
-
-```bash
-uv sync --all-extras
-```
-
-```bash
-uv run barra2-dl-gui
-```
-
-This runs the code in your clone, not an installed copy. It puts the notebook in `./barra2-dl-gui`, with the cache,
-the output and `last_session.json` beside it, and opens JupyterLab. Use `uv run barra2-dl-gui --no-launch <folder>` to
-copy the notebook without starting JupyterLab.
-
-The command never overwrites a notebook already in the folder. After you change the shipped notebook, add `--reset` to
-replace the folder's copy:
-
-```bash
-uv run barra2-dl-gui --reset
-```
-
-The shipped notebook, `src/barra2_dl/gui/barra2_dl_gui.ipynb`, is generated from the jupytext source beside it,
+The GUI is in `scripts/gui/`: `launch.py` is the command above, `gui_app.py` is the code behind the form and the map, and
+`barra2_dl_gui.ipynb` is the shipped notebook. The notebook is generated from the jupytext source beside it,
 `barra2_dl_gui.py`. Edit the `.py` file, then regenerate the notebook; a test fails if the two differ:
 
 ```bash
-uv run jupytext --to ipynb src/barra2_dl/gui/barra2_dl_gui.py
+uv run jupytext --to ipynb scripts/gui/barra2_dl_gui.py
 ```
 
-The code behind the form and the map is `src/barra2_dl/gui/app.py`. Its tests use a fake NCSS server and need the extra,
-so without `uv sync --all-extras` they are skipped.
+Then start the GUI with `--reset` to replace your copy. The tests use a fake NCSS server and need the `gui` dependency
+group, so without `uv sync --group gui` most of them are skipped.

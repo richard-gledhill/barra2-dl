@@ -230,13 +230,6 @@ dependencies = [
     { name = "xarray" },
 ]
 
-[package.optional-dependencies]
-gui = [
-    { name = "ipyleaflet" },
-    { name = "ipywidgets" },
-    { name = "jupyterlab" },
-]
-
 [package.dev-dependencies]
 dev = [
     { name = "deptry" },
@@ -256,20 +249,21 @@ docs = [
     { name = "mkdocs-material" },
     { name = "mkdocstrings", extra = ["python"] },
 ]
+gui = [
+    { name = "ipyleaflet" },
+    { name = "ipywidgets" },
+    { name = "jupyterlab" },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "h5netcdf", specifier = ">=1.8.2" },
     { name = "h5py", specifier = ">=3.16.0" },
-    { name = "ipyleaflet", marker = "extra == 'gui'", specifier = ">=0.20.0" },
-    { name = "ipywidgets", marker = "extra == 'gui'", specifier = ">=8.1.9" },
-    { name = "jupyterlab", marker = "extra == 'gui'", specifier = ">=4.6" },
     { name = "numpy", specifier = ">=2.1.2,<3" },
     { name = "pandas", specifier = ">=2.2.3,<4" },
     { name = "requests", specifier = ">=2.32.3,<3" },
     { name = "xarray", specifier = ">=2026.9.0" },
 ]
-provides-extras = ["gui"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -289,6 +283,11 @@ docs = [
     { name = "mkdocs", specifier = ">=1.6,<2" },
     { name = "mkdocs-material", specifier = ">=9.7,<10" },
     { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0,<2" },
+]
+gui = [
+    { name = "ipyleaflet", specifier = ">=0.20.0" },
+    { name = "ipywidgets", specifier = ">=8.1.9" },
+    { name = "jupyterlab", specifier = ">=4.6" },
 ]
 
 [[package]]

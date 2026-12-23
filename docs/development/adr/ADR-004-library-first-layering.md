@@ -1,6 +1,7 @@
 # ADR-004: Library first, with interfaces beside it and one engine path
 
-Status: Accepted (RFC-005, section 9 answers of 2026-10-31)
+Status: Accepted (RFC-005, section 9 answers of 2026-10-31). Where the GUI lives and how it is installed are superseded by
+[ADR-006](ADR-006-gui-outside-the-package.md); the engine path and the rules still apply.
 
 ## Context
 

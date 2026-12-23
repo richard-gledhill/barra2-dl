@@ -220,6 +220,11 @@ fabric.properties
 
 /scripts/cache/
 /scripts/output/
+# the default folder of the GUI launcher, and what a run leaves beside a notebook opened in place
+/barra2-dl-gui/
+/scripts/gui/cache/
+/scripts/gui/out/
+/scripts/gui/last_session.json
 
 # Agent skills installed locally via npx skills
 .claude/skills/

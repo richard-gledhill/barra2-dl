@@ -1,7 +1,7 @@
-"""This module contains the barra2.gui.app test function(s): the notebook GUI driven without a display.
+"""This module contains the gui_app test function(s): the notebook GUI driven without a display.
 
 The tests call the handlers on the GuiApp that build_app makes, with the fake NCSS server of tests/fake_ncss.py, as an
-analyst's clicks would. A core-only environment, without the gui extra, skips the file.
+analyst's clicks would. A core-only environment, without the gui dependency group, skips the file.
 """
 
 import csv
@@ -21,7 +21,7 @@ from barra2_dl.download import preset_variables
 from barra2_dl.mapping import GridNode
 
 pytest.importorskip('ipywidgets')
-gui = pytest.importorskip('barra2_dl.gui.app')
+gui = pytest.importorskip('gui_app')
 
 # region Test helpers
 DATA = Path(__file__).parent / 'data'

@@ -3,7 +3,7 @@ SHELL:=/usr/bin/env bash
 .PHONY: install
 install: ## Install the virtual environment and install the pre-commit hooks
 	@echo "🚀 Creating virtual environment using uv"
-	@uv sync --all-extras
+	@uv sync --group gui
 	@uv run pre-commit install
 
 .PHONY: lint
@@ -11,7 +11,7 @@ lint: ## Lint code: pre-commit (incl. ruff), mypy, deptry
 	@echo "🚀 Linting code: Running pre-commit"
 	@uv run pre-commit run -a
 	@echo "🚀 Static type checking: Running mypy"
-	@uv run mypy src/barra2_dl tests
+	@uv run mypy src/barra2_dl tests scripts/gui
 	@echo "🚀 Checking for obsolete dependencies: Running deptry"
 	@uv run deptry src
 
@@ -22,7 +22,7 @@ check: ## Run all quality checks: lockfile consistency, lint, and installed-pack
 	@echo "🚀 Linting code: Running pre-commit"
 	@uv run pre-commit run -a
 	@echo "🚀 Static type checking: Running mypy"
-	@uv run mypy src/barra2_dl tests
+	@uv run mypy src/barra2_dl tests scripts/gui
 	@echo "🚀 Checking for obsolete dependencies: Running deptry"
 	@uv run deptry src
 	@echo "🚀 Checking installed package consistency: Running uv pip check"

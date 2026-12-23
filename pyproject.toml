@@ -34,17 +34,6 @@ dependencies = [
     "h5py>=3.16.0",
 ]
 
-[project.optional-dependencies]
-# The notebook GUI (ADR-005). The core library does not import any of these.
-gui = [
-    "ipywidgets>=8.1.9",
-    "ipyleaflet>=0.20.0",
-    "jupyterlab>=4.6",
-]
-
-[project.scripts]
-barra2-dl-gui = "barra2_dl.gui:main"
-
 [project.urls]
 Repository = "https://github.com/richard-gledhill/barra2-dl"
 
@@ -70,6 +59,13 @@ docs = [
     "mkdocstrings[python]>=1.0,<2",
 ]
 
+# The notebook GUI in scripts/gui (ADR-006): a group, not an extra, so it is not part of the published package.
+gui = [
+    "ipywidgets>=8.1.9",
+    "ipyleaflet>=0.20.0",
+    "jupyterlab>=4.6",
+]
+
 [tool.uv]
 # Local `uv sync` and `uv run` install both groups; CI jobs leave out the one they don't need.
 default-groups = ["dev", "docs"]
@@ -80,6 +76,7 @@ build-backend = "uv_build"
 
 [tool.mypy]
 files = ["src"]
+mypy_path = "scripts/gui"
 disallow_untyped_defs = false
 disallow_any_unimported = true
 no_implicit_optional = true
@@ -95,6 +92,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts/gui"]  # the GUI is not part of the package
 # `scripts` is jupytext notebook-style example code with unguarded top-level side
 # effects (network downloads, file I/O) - `--doctest-modules` must never import it.
 norecursedirs = ["*.egg", ".eggs", "dist", "build", "docs", "scripts", ".tox", ".git", "__pycache__"]
@@ -107,7 +105,7 @@ addopts = [
 ]
 
 [tool.coverage.run]
-source = ["src"]
+source = ["src", "scripts/gui"]
 branch = true
 
 [tool.coverage.report]
@@ -119,7 +117,9 @@ skip_empty = true
 # Exclude a variety of commonly ignored directories.
 exclude = [
     "docs",
-    "scripts",
+    # the examples and one-off builders, but not scripts/gui
+    "scripts/build_*",
+    "scripts/example_*",
     ".bzr",
     ".direnv",
     ".eggs",
