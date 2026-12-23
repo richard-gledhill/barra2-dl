@@ -25,6 +25,7 @@ from barra2_dl.download import (
     ProgressCallback,
     area_data_urlfilenames,
     cache_problems,
+    default_workers,
     download_multithread,
     nodes_data_urlfilenames,
     point_data_urlfilenames,
@@ -123,7 +124,7 @@ class Settings:
         download: The download format, 'netcdf4' (default) or 'csv' (a nearest-node point site with csv output).
         cache: Folder for the downloaded files.
         out: Folder for the outputs and run summaries.
-        workers: Parallel downloads.
+        workers: Parallel downloads. None (default) is download.default_workers() on the machine that runs it.
     """
 
     start: date
@@ -136,7 +137,7 @@ class Settings:
     download: DownloadFormat = 'netcdf4'
     cache: Path = Path('cache')
     out: Path = Path('output')
-    workers: int = 4
+    workers: int | None = None
 
 
 @dataclass(frozen=True)
@@ -340,7 +341,8 @@ def project_to_dict(project: Project) -> dict[str, Any]:
 
     Dates are ISO strings and folders are strings, as they were given (a relative folder stays relative to the
     base_dir it is read with). A polygon is a GeoJSON feature whose properties hold its source, so the data does not
-    depend on a boundary file still existing. project.path is not part of the data.
+    depend on a boundary file still existing. workers is left out when it is None, so another machine uses its own
+    default. project.path is not part of the data.
 
     Args:
         project (Project): The settings and sites.
@@ -362,7 +364,7 @@ def project_to_dict(project: Project) -> dict[str, Any]:
             'end': settings.end.isoformat(),
             'cache': str(settings.cache),
             'out': str(settings.out),
-            'workers': settings.workers,
+            **({} if settings.workers is None else {'workers': settings.workers}),
         },
         'site': [_site_to_dict(site) for site in project.sites],
     }
@@ -485,6 +487,8 @@ def run_site(
         ProjectError: If the site or settings are invalid, before any request.
     """
     effective = _checked(site, settings)
+    if effective.workers is None:  # fixed here, so the run summary records the number used
+        effective = replace(effective, workers=default_workers())
     finish = partial(_finish, site, effective, datetime.now(UTC))
     effective.cache.mkdir(parents=True, exist_ok=True)
     effective.out.mkdir(parents=True, exist_ok=True)
@@ -775,8 +779,8 @@ def _value_problems(settings: Settings) -> list[tuple[str, str]]:
         problems.append(('download', f'Use one of: {", ".join(BARRA2_DOWNLOAD_FORMATS)}.'))
     if settings.start > settings.end:
         problems.append(('start', 'start must not be after end.'))
-    if settings.workers < 1:
-        problems.append(('workers', 'Use at least 1.'))
+    if settings.workers is not None and settings.workers < 1:
+        problems.append(('workers', 'Use a whole number, at least 1.'))
     return problems
 
 

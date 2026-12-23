@@ -3,6 +3,7 @@
 import calendar
 import csv
 import logging
+import os
 import re
 import sys
 import threading
@@ -49,6 +50,7 @@ __all__ = [
     'ProgressCallback',
     'area_data_urlfilenames',
     'cache_problems',
+    'default_workers',
     'download_multithread',
     'download_serial',
     'nodes_data_urlfilenames',
@@ -463,11 +465,22 @@ def download_serial(
     return results
 
 
+def default_workers() -> int:
+    """Return the number of parallel downloads used when none is given: one fewer than the CPUs, and at least 1.
+
+    It is worked out each time it is called, on the machine doing the downloading.
+
+    Returns:
+        int: The number of workers.
+    """
+    return max(1, (os.cpu_count() or 1) - 1)
+
+
 def download_multithread(
     urlfilenames: list[URLFilenamePair],
     folder_path: str | Path,
     *,
-    workers: int = 4,
+    workers: int | None = None,
     progress: ProgressCallback | None = None,
     cancel: threading.Event | None = None,
 ) -> list[FileResult]:
@@ -478,7 +491,8 @@ def download_multithread(
     Args:
         urlfilenames (list[URLFilenamePair]): A list of URLFilenamePair of the files to be downloaded.
         folder_path (str | Path): The path where the file should be saved.
-        workers (int): Number of parallel downloads. Default 4.
+        workers (int): Number of parallel downloads, at least 1. Default None: default_workers(), one fewer
+            than the CPUs of the machine it runs on.
         progress (ProgressCallback | None): Called as progress(done, total, result) once per file, in order.
         cancel (threading.Event | None): Once set, no new request starts, the files not yet attempted come back as
             cancelled, and requests already under way finish.
@@ -497,7 +511,7 @@ def download_multithread(
     _check_cache(urlfilenames, folder_path)
     # download multiple files in parallel
     t0 = time.time()
-    with ThreadPool(max(1, workers)) as pool:
+    with ThreadPool(max(1, default_workers() if workers is None else workers)) as pool:
         fetch = partial(_fetch, folder_path=folder_path, cancel=cancel)
         results = _collect(pool.imap(fetch, urlfilenames), len(urlfilenames), progress)
     logger.info(f'Download time <{time.time() - t0}>')

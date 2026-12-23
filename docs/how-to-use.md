@@ -426,7 +426,7 @@ start = "2023-01-01"
 end = "2023-01-31"
 cache = "cache"              # relative folders are relative to this file
 out = "output"
-workers = 4                  # parallel downloads
+# workers = 4                # parallel downloads; the default is one fewer than the CPUs of the machine
 
 [[site]]
 name = "mast-north"          # becomes the filename prefix

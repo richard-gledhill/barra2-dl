@@ -363,6 +363,14 @@ def test_project_to_dict_round_trips_every_field_of_settings_and_site(tmp_path: 
     assert project_from_dict(data) == project
 
 
+def test_project_to_dict_leaves_out_default_workers(tmp_path: Path) -> None:
+    """A default worker count isn't saved, so a project moved to another machine uses that machine's default."""
+    data = project_to_dict(Project(_settings(tmp_path), [Site('mast', POINT)]))
+
+    assert 'workers' not in data['settings']
+    assert project_from_dict(data, tmp_path).settings.workers is None
+
+
 def test_project_to_dict_keeps_a_polygon_without_its_file(tmp_path: Path) -> None:
     """The polygon is a GeoJSON feature, with its source and holes, so no boundary file is read back."""
     holed = Polygon(((0, 0), (0, 4), (4, 4), (4, 0)), (((1, 1), (3, 1), (3, 3), (1, 3)),), source='farm.geojson')
@@ -806,6 +814,19 @@ def test_run_site_nearest_csv_writes_output_with_header_and_summary(server: _Ser
     assert all('accept=netcdf4' in url for url in server.requested)
     assert result.summary_path == settings.out / 'mast_run_summary.json'
     assert json.loads(result.summary_path.read_text()) == json.loads(json.dumps(site_result_to_dict(result)))
+
+
+@pytest.mark.parametrize(('workers', 'recorded'), [(None, 6), (2, 2)])
+def test_run_site_summary_records_the_workers_used(
+    workers: int | None, recorded: int, server: _Server, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The summary holds the number of workers the run used, also when it came from the default."""
+    monkeypatch.setattr(os, 'cpu_count', lambda: 7)
+
+    result = run_site(Site('mast', POINT), _settings(tmp_path, workers=workers))
+
+    assert result.status == 'ok'
+    assert result.inputs['workers'] == recorded
 
 
 def test_run_site_netcdf_output(server: _Server, tmp_path: Path) -> None:

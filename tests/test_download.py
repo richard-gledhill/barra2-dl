@@ -1017,11 +1017,22 @@ def test_download_multithread(domain: str, freq: str, tmp_path: Path) -> None:
         assert filename.exists()
 
 
-@pytest.mark.parametrize(('workers', 'expected'), [(None, 4), (2, 2), (8, 8), (0, 1)])
+@pytest.mark.parametrize(('cpus', 'expected'), [(12, 11), (2, 1), (1, 1), (None, 1)])
+def test_default_workers_follows_the_cpu_count(
+    cpus: int | None, expected: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The default is worked out from the machine when called; one CPU, or an unknown count, gives one worker."""
+    monkeypatch.setattr(os, 'cpu_count', lambda: cpus)
+
+    assert barra2_dl.download.default_workers() == expected
+
+
+@pytest.mark.parametrize(('workers', 'expected'), [(None, 5), (2, 2), (8, 8), (0, 1)])
 def test_download_multithread_pool_size(
     workers: int | None, expected: int, fake_get: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """The pool has workers threads (4 by default), never fewer than one, whatever the cpu count."""
+    """The pool has workers threads (one fewer than the CPUs by default), never fewer than one."""
+    monkeypatch.setattr(os, 'cpu_count', lambda: 6)
     sizes: list[int] = []
     real_pool = barra2_dl.download.ThreadPool
 
