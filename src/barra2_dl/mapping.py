@@ -70,7 +70,7 @@ class _Geodetic(float):
         instance._check_limits()
         return instance
 
-    def _check_limits(self):
+    def _check_limits(self) -> None:
         """We _ARE_ a float, so "self"  can be used directly for the value."""
         if not self.min <= self <= self.max:
             raise ValueError(f'{self.name} must be from {self.min} to {self.max}')

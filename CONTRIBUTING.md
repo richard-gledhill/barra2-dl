@@ -3,6 +3,7 @@
 ## Dependencies
 
 We use [uv](https://github.com/astral-sh/uv) to manage the dependencies.
+You need the version set by `required-version` in `pyproject.toml`, or newer.
 
 To install them you would need to run `sync` command:
 
@@ -27,6 +28,8 @@ To run all tests:
 pytest
 ```
 
+CI runs them on each supported Python. To do that locally (optional), run `uvx --with tox-uv tox` (see `tox.ini`).
+
 To run linting:
 
 ```bash
@@ -44,10 +47,10 @@ We use `mypy` to run type checks on our code.
 To use it:
 
 ```bash
-mypy src/barra2_dl tests
+mypy src/barra2_dl tests scripts/gui
 ```
 
-This step is mandatory during the CI.
+Every function must be annotated (`disallow_untyped_defs`). This step is mandatory during the CI.
 
 ## Submitting your code
 

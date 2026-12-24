@@ -72,6 +72,8 @@ gui = [
 ]
 
 [tool.uv]
+# The one place the uv version is set: local uv checks it and setup-uv reads it in CI.
+required-version = ">=0.11.32"
 # Local `uv sync` and `uv run` install both groups; CI jobs leave out the one they don't need.
 default-groups = ["dev", "docs"]
 
@@ -82,7 +84,7 @@ build-backend = "uv_build"
 [tool.mypy]
 files = ["src"]
 mypy_path = "scripts/gui"
-disallow_untyped_defs = false
+disallow_untyped_defs = true
 disallow_any_unimported = true
 no_implicit_optional = true
 check_untyped_defs = true
@@ -152,6 +154,7 @@ exclude = [
     "site-packages",
     "venv",
 ]
+target-version = "py312"
 line-length = 120
 
 [tool.ruff.format]

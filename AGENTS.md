@@ -143,7 +143,7 @@ build URLs → `download_multithread` into a cache dir → `merge_csvs_to_df` �
   (`type URLFilenamePair = tuple[str, str]`) and `match`/`case`.
 - Style is enforced by `ruff` alone (lint + format, config in `pyproject.toml`'s
   `[tool.ruff]`; wemake-python-styleguide/flake8/nitpick were removed) plus `mypy`
-  (`[tool.mypy]`, *not* strict mode — `disallow_untyped_defs = false`).
+  (`[tool.mypy]`, *not* strict mode, but `disallow_untyped_defs = true`, so every function is annotated).
 - Docstrings are Google-convention, checked by ruff's `D`/pydocstyle rules for presence and
   format only — there's no darglint equivalent checking a docstring's `Args`/
   `Returns` actually match the real signature. `--doctest-modules` means example
