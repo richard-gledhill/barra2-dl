@@ -24,8 +24,7 @@ from barra2_dl.globals import (
     BARRA2_PRESET_DEFAULT,
     BARRA2_PRESETS,
     BARRA2_URL,
-    BARRA2_URL_AUS11_1HR,
-    BARRA2_URL_AUST04_1HR,
+    BARRA2_URL_FX,
     BARRA2_VAR_WIND_50,
     BARRA2_VAR_WIND_DEFAULT,
     BARRA2_VARS,
@@ -369,29 +368,14 @@ def test_point_data_urlfilenames_alias_and_server_name_download_once() -> None:
 
 
 @pytest.mark.parametrize(
-    ('url', 'domain'),
-    [(BARRA2_URL_AUS11_1HR, 'AUS-11'), (BARRA2_URL_AUST04_1HR, 'AUST-04')],
+    'url',
+    [BARRA2_URL.replace('{domain}', 'AUS-11').replace('{model}', 'BARRA-R2').replace('{freq}', '1hr'), BARRA2_URL_FX],
+    ids=['pre-filled', 'fixed-field'],
 )
-def test_point_data_urlfilenames_deprecated_url(url: str, domain: str) -> None:
-    """The pre-filled 1hr templates still work, warn, and match BARRA2_URL with their domain."""
-    with pytest.deprecated_call():
-        deprecated = barra2_dl.download.point_data_urlfilenames(
-            url, ['ua50m'], -23.5, 133.4, '2023-01-01', '2023-01-31', 'demo'
-        )
-
-    assert deprecated == barra2_dl.download.point_data_urlfilenames(
-        BARRA2_URL, ['ua50m'], -23.5, 133.4, '2023-01-01', '2023-01-31', 'demo', domain=domain
-    )
-
-
-def test_point_data_urlfilenames_deprecated_url_ignores_domain_freq() -> None:
-    """A pre-filled template fixes its own domain and freq, so a conflicting argument can't mislabel the files."""
-    with pytest.deprecated_call():
-        (_, name), *_ = barra2_dl.download.point_data_urlfilenames(
-            BARRA2_URL_AUS11_1HR, ['ua50m'], -23.5, 133.4, '2023-01-01', '2023-01-31', 'demo', domain='AUST-04'
-        )
-
-    assert name == 'demo_AUS-11_1hr_ua50m_20230101_20230131.csv'
+def test_point_data_urlfilenames_rejects_a_template_without_freq(url: str) -> None:
+    """A template with no {freq} placeholder would ignore domain and freq, so it is refused."""
+    with pytest.raises(ValueError, match=r'pass BARRA2_URL with domain= and freq='):
+        barra2_dl.download.point_data_urlfilenames(url, ['ua50m'], -23.5, 133.4, '2023-01-01', '2023-01-31', 'demo')
 
 
 @live_network

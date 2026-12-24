@@ -54,8 +54,7 @@ extra:
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/richard-gledhill/barra2-dl
-  # No PyPI social link: pyproject.toml's classifiers still say
-  # "Development Status :: 1 - Planning", so the package isn't published yet.
+  # No PyPI social link yet: add it once the first release is on PyPI.
 
 markdown_extensions:
   - toc:

@@ -90,6 +90,24 @@ Before submitting your code please do the following steps:
 
 Or just run `make check` and `make test`, which cover all of the above.
 
+## Releasing
+
+1. Open a pull request that changes the version in `pyproject.toml` and in the `barra2-dl` entry of `uv.lock`, and merge
+   it. Edit both by hand: an older uv rewrites the whole lockfile in an older format. `uv lock --locked` checks them
+2. Publish a GitHub release tagged `vX.Y.Z`, matching that version. List any breaking changes first in its notes
+
+Publishing the release runs `.github/workflows/on-release-main.yml`, which deploys the documentation and publishes the
+package to PyPI. A manual run of that workflow redeploys the documentation only.
+
+### One-time setup (repository owner)
+
+PyPI publishing uses [Trusted Publishing](https://docs.pypi.org/trusted-publishers/), so there is no API token. Before
+the first release:
+
+- On PyPI, add a pending trusted publisher: project `barra2-dl`, owner `richard-gledhill`, repository `barra2-dl`,
+  workflow `on-release-main.yml`, environment `pypi`
+- On GitHub, create the environment `pypi`, restricted to `v*` tags, optionally with a required reviewer
+
 ## Other help
 
 You can contribute by spreading a word about this library.

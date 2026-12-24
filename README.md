@@ -93,7 +93,7 @@ https://opus.nci.org.au/pages/viewpage.action?pageId=264241166
 
 ## Installation
 
-barra2-dl is not published on PyPI yet (a release is proposed after the GUI, see the roadmap). Clone or install it from
+barra2-dl is not published on PyPI yet (the first release is next, see the roadmap). Clone or install it from
 GitHub
 (Python 3.12 or later):
 
@@ -218,8 +218,7 @@ Presets are defined at 1-hourly data. At AUST-04 20-minute data use the `wind` p
 aren't published every 20 minutes, so `wind+density` raises an error rather than downloading part of it.
 
 Cache files are named `<prefix>_<domain>_<freq>_<var>_<start>_<end>.csv`, so runs for different domains or
-frequencies can share a cache folder. `BARRA2_URL_AUS11_1HR` and `BARRA2_URL_AUST04_1HR` still work in place of
-`BARRA2_URL` but are deprecated.
+frequencies can share a cache folder.
 
 For the DataFrame, csv and netCDF outputs and the timestamp convention, see the [how-to guide](https://richard-gledhill.github.io/barra2-dl/how-to-use/). Runnable examples, as scripts and Jupyter notebooks, are in `scripts/`: `example_barra2_dl_csv` and `example_barra2_dl_netcdf`.
 
@@ -245,8 +244,8 @@ The work is planned as a series of requirements documents (RFCs), set out in the
 | 2 | [Parameter review](https://github.com/richard-gledhill/barra2-dl/blob/main/docs/development/requirements/parameter-review-prd.md): presets, variable inventory, node altitude, unit conversion | Done |
 | 3 | [netCDF output, node averaging and area download](https://github.com/richard-gledhill/barra2-dl/blob/main/docs/development/requirements/netcdf-output-prd.md): a CF-style xarray Dataset from netCDF4 downloads or csv, with the nearest node, a four-node average and a `(time, lat, lon)` area download | Done |
 | 4 | [GUI](https://github.com/richard-gledhill/barra2-dl/blob/main/docs/development/requirements/gui-prd.md): a download engine with retries, a run summary and a multi-site project file, then a graphical app on top | Done |
-| 5 | Relicensing the code to MIT prior to any PyPI release | After the GUI |
-| 6 | First PyPI release | TBC after the GUI |
+| 5 | Relicensing the code to MIT prior to any PyPI release | Done (0.5.0) |
+| 6 | First PyPI release | Next |
 | 7 | Export to wind-engineering software (Windographer, WAsP `.tab`, openWind, WindPRO) | TBC |
 
 Also under consideration, not yet scheduled (see the roadmap above and the [backlog](https://github.com/richard-gledhill/barra2-dl/blob/main/docs/development/backlog.md)): a command-line tool, derived variables

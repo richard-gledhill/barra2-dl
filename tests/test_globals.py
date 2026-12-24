@@ -14,8 +14,6 @@ from barra2_dl.globals import (
     BARRA2_PRESET_DEFAULT,
     BARRA2_PRESETS,
     BARRA2_URL,
-    BARRA2_URL_AUS11_1HR,
-    BARRA2_URL_AUST04_1HR,
     BARRA2_URL_FX,
     BARRA2_VAR_ALIASES,
     BARRA2_VAR_INFO,
@@ -239,18 +237,8 @@ def test_fx_url_template_formats_fully(domain: str) -> None:
 
 def test_url_template_uses_only_supplied_fields() -> None:
     """Every placeholder in the templates is one download.py provides."""
-    for url in (BARRA2_URL, BARRA2_URL_FX, BARRA2_URL_AUS11_1HR, BARRA2_URL_AUST04_1HR):
+    for url in (BARRA2_URL, BARRA2_URL_FX):
         assert set(re.findall(r'{(\w+)', url)) <= set(TEMPLATE_FIELDS)
-
-
-@pytest.mark.parametrize(
-    ('url', 'domain'),
-    [(BARRA2_URL_AUS11_1HR, 'AUS-11'), (BARRA2_URL_AUST04_1HR, 'AUST-04')],
-)
-def test_deprecated_url_templates_match_generic_template(url: str, domain: str) -> None:
-    """The deprecated pre-filled templates are BARRA2_URL filled for their domain at 1hr."""
-    fields = TEMPLATE_FIELDS | {'domain': domain, 'model': BARRA2_DOMAINS[domain]}
-    assert url.format(**fields) == BARRA2_URL.format(**fields)
 
 
 # endregion

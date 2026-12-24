@@ -28,18 +28,12 @@ jobs:
       - name: Set up the environment
         uses: ./.github/actions/setup-python-env
 
-      # pyproject.toml is the only place the version is written, so the tag must match it.
       # A manual redeploy has no release tag to check.
       - name: Check the release tag matches the project version
         if: github.event_name == 'release'
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          version=$(uv version --short)
-          if [ "$TAG" != "v$version" ]; then
-            echo "::error::Release tag $TAG doesn't match the pyproject.toml version $version (expected v$version)"
-            exit 1
-          fi
+        uses: ./.github/actions/check-release-tag
+        with:
+          tag: ${{ github.event.release.tag_name }}
 
       # Generated here rather than committed, because main requires the ci-ok check.
       # docs/changelog.md includes it, so only the published site has the latest entries.
@@ -59,3 +53,63 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  # PyPI publishing runs on a release only, so a manual docs redeploy never publishes. deploy-docs doesn't
+  # depend on it, so the docs deploy even if PyPI fails.
+  build:
+    if: github.event_name == 'release'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up the environment
+        uses: ./.github/actions/setup-python-env
+        with:
+          no-group: dev docs
+
+      - name: Check the release tag matches the project version
+        uses: ./.github/actions/check-release-tag
+        with:
+          tag: ${{ github.event.release.tag_name }}
+
+      - name: Build the sdist and wheel
+        run: uv build
+
+      # Run outside the source tree with only the wheel and its dependencies installed.
+      - name: Smoke test the wheel
+        run: |
+          cd "$RUNNER_TEMP"
+          uv run --no-project --isolated --with "$GITHUB_WORKSPACE"/dist/*.whl \
+            python -c "from barra2_dl import convert, download, globals, mapping, merge, project"
+
+      - name: Upload the distributions
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  # Trusted Publishing: PyPI accepts the job's OIDC token, so there is no secret. Nothing from the repository runs here.
+  publish-pypi:
+    if: github.event_name == 'release'
+    needs: build
+    permissions:
+      id-token: write
+    environment:
+      name: pypi
+      url: https://pypi.org/p/barra2-dl
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the distributions
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

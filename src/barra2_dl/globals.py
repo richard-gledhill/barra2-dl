@@ -20,8 +20,6 @@ __all__ = [
     'BARRA2_PRESETS',
     'BARRA2_PRESET_DEFAULT',
     'BARRA2_URL',
-    'BARRA2_URL_AUS11_1HR',
-    'BARRA2_URL_AUST04_1HR',
     'BARRA2_URL_BBOX',
     'BARRA2_URL_FX',
     'BARRA2_URL_FX_BBOX',
@@ -172,12 +170,6 @@ BARRA2_URL_FX = (
     '{var}_{domain}_ERA5_historical_hres_BOM_{model}_v1.nc'
     '?var={var}&latitude={latitude}&longitude={longitude}'
     '&accept={fileout_type}'
-)
-
-# Deprecated: BARRA2_URL pre-filled for one domain at 1hr. Use BARRA2_URL with domain= and freq= instead.
-BARRA2_URL_AUS11_1HR = BARRA2_URL.replace('{domain}', 'AUS-11').replace('{model}', 'BARRA-R2').replace('{freq}', '1hr')
-BARRA2_URL_AUST04_1HR = (
-    BARRA2_URL.replace('{domain}', 'AUST-04').replace('{model}', 'BARRA-C2').replace('{freq}', '1hr')
 )
 
 # Bounding-box (grid) requests return a (time, lat, lon) grid of real nodes, as netCDF4 only. NCSS returns the

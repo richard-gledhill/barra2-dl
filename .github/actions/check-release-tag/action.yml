@@ -1,0 +1,22 @@
+name: "Check Release Tag"
+description: "Fail unless the release tag is v<the pyproject.toml version>. Needs uv on the path."
+
+inputs:
+  tag:
+    description: "The release tag, e.g. v1.2.3"
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    # pyproject.toml is the only place the version is written, so the tag must match it.
+    - name: Compare the tag with the project version
+      env:
+        TAG: ${{ inputs.tag }}
+      run: |
+        version=$(uv version --short)
+        if [ "$TAG" != "v$version" ]; then
+          echo "::error::Release tag $TAG doesn't match the pyproject.toml version $version (expected v$version)"
+          exit 1
+        fi
+      shell: bash
