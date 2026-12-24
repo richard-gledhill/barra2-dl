@@ -19,7 +19,7 @@ import numpy as np
 import xarray as xr
 from numpy.typing import ArrayLike
 
-from barra2_dl.globals import BARRA2_DOMAINS, BARRA2_GRID_SPACING, BARRA2_URL_FX_BBOX
+from barra2_dl.globals import _BARRA2_URL_FX_BBOX, BARRA2_DOMAINS, BARRA2_GRID_SPACING
 
 logger = logging.getLogger(__name__)
 logger.addHandler(logging.NullHandler())
@@ -600,7 +600,9 @@ def _lookup_box(point: LatLonPoint, spacing: float) -> dict[str, float]:
 
 def _lookup_pair(domain: str, var: str, box: dict[str, float]) -> tuple[str, str]:
     """Return the (url, filename) of one fixed field for the lookup box; the box, at 4 decimals, is in the filename."""
-    url = BARRA2_URL_FX_BBOX.format(domain=domain, model=BARRA2_DOMAINS[domain], var=var, fileout_type='netcdf4', **box)
+    url = _BARRA2_URL_FX_BBOX.format(
+        domain=domain, model=BARRA2_DOMAINS[domain], var=var, fileout_type='netcdf4', **box
+    )
     tag = f'n{box["north"]:.4f}_s{box["south"]:.4f}_e{box["east"]:.4f}_w{box["west"]:.4f}'
     return url, f'{domain}_fx_{var}_{tag}.nc'
 

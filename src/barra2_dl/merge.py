@@ -15,14 +15,14 @@ import xarray as xr
 
 from barra2_dl.convert import wind_components_to_direction, wind_components_to_speed
 from barra2_dl.globals import (
+    _BARRA2_NODE_TOLERANCE,
+    _BARRA2_OVERLAP_MIN,
     BARRA2_DOMAINS,
     BARRA2_FIXED_FREQ,
     BARRA2_FREQS,
     BARRA2_GRID_SPACING,
     BARRA2_INDEX,
     BARRA2_NODE_SELECTIONS,
-    BARRA2_NODE_TOLERANCE,
-    BARRA2_OVERLAP_MIN,
     BARRA2_VAR_ALIASES,
     BARRA2_VAR_INFO,
     BARRA2_WIND_VARS,
@@ -785,7 +785,7 @@ def _node_cell(lats: np.ndarray, lons: np.ndarray, node: LatLonPoint, domain: st
     """Return the (lat, lon) index of the grid node a chosen node names, or raise ValueError if it is not a node."""
     lat_index, lon_index = int(np.abs(lats - float(node.lat)).argmin()), int(np.abs(lons - float(node.lon)).argmin())
     off_lat, off_lon = abs(lats[lat_index] - float(node.lat)), abs(lons[lon_index] - float(node.lon))
-    if off_lat > BARRA2_NODE_TOLERANCE or off_lon > BARRA2_NODE_TOLERANCE:
+    if off_lat > _BARRA2_NODE_TOLERANCE or off_lon > _BARRA2_NODE_TOLERANCE:
         grid_lats, grid_lons = (grid.ravel() for grid in np.meshgrid(lats, lons, indexing='ij'))
         near = np.argsort(distance_km(float(node.lat), float(node.lon), grid_lats, grid_lons))[:4]
         listed = '; '.join(f'{grid_lats[k]!r}, {grid_lons[k]!r}' for k in near)
@@ -860,7 +860,7 @@ def _apply_polygon(ds: xr.Dataset, polygon: Polygon, domain: str, node_mean: boo
     overlap = polygon.cell_overlap(lats, lons, spacing)
     box, centroid = polygon.bbox(), polygon.centroid()
     sub_cell = bool((box.north - box.south) < spacing and (box.east - box.west) < spacing)
-    used = _centroid_node(lats, lons, centroid, spacing) if sub_cell else overlap > BARRA2_OVERLAP_MIN
+    used = _centroid_node(lats, lons, centroid, spacing) if sub_cell else overlap > _BARRA2_OVERLAP_MIN
     if not used.any():
         raise ValueError(f'The boundary overlaps no BARRA2 node of {domain}; check its coordinates.')
     weights = used * overlap * np.cos(np.radians(lats))[:, None] if not sub_cell else used.astype(float)

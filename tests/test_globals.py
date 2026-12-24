@@ -1,11 +1,15 @@
 """This module contains data-integrity tests for barra2.globals."""
 
+import ast
 import re
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
+import barra2_dl.globals
 from barra2_dl.globals import (
+    _BARRA2_URL_FX,
     BARRA2_DOMAINS,
     BARRA2_FIXED_FREQ,
     BARRA2_FIXED_VARS_AUTO,
@@ -14,14 +18,45 @@ from barra2_dl.globals import (
     BARRA2_PRESET_DEFAULT,
     BARRA2_PRESETS,
     BARRA2_URL,
-    BARRA2_URL_FX,
     BARRA2_VAR_ALIASES,
     BARRA2_VAR_INFO,
-    BARRA2_VAR_WIND_50,
-    BARRA2_VAR_WIND_DEFAULT,
     BARRA2_VARS,
     BARRA2_WIND_VARS,
 )
+
+
+# region Public names
+def _top_level(tree: ast.Module) -> dict[str, ast.stmt | None]:
+    """Return each name assigned at the top level of a module, with the statement that follows its assignment."""
+    names: dict[str, ast.stmt | None] = {}
+    for node, following in zip(tree.body, [*tree.body[1:], None], strict=True):
+        match node:
+            case ast.Assign(targets=[ast.Name(id=name)]):
+                names[name] = following
+            case ast.AnnAssign(target=ast.Name(id=name)) | ast.TypeAlias(name=ast.Name(id=name)):
+                names[name] = following
+    return names
+
+
+ASSIGNED = _top_level(ast.parse(Path(barra2_dl.globals.__file__).read_text(encoding='utf-8')))
+
+
+def test_all_lists_every_public_name() -> None:
+    """A name assigned in globals is either listed in __all__ or private."""
+    assert {name for name in ASSIGNED if not name.startswith('_')} == set(barra2_dl.globals.__all__)
+
+
+@pytest.mark.parametrize('name', barra2_dl.globals.__all__)
+def test_public_name_has_a_docstring(name: str) -> None:
+    """Each public name is followed by a docstring, without which the API reference leaves it out."""
+    match ASSIGNED[name]:
+        case ast.Expr(value=ast.Constant(value=str(text))):
+            assert text.strip()
+        case following:
+            pytest.fail(f'{name} is followed by {following!r}, not a docstring')
+
+
+# endregion
 
 
 # region BARRA2_INDEX
@@ -173,13 +208,10 @@ def test_fixed_vars_auto_is_orog(domain: str) -> None:
     assert set(BARRA2_FIXED_VARS_AUTO) <= BARRA2_VARS[(domain, BARRA2_FIXED_FREQ)]
 
 
-# endregion
-
-
-# region BARRA2_VAR_WIND_DEFAULT and BARRA2_VAR_WIND_50
-@pytest.mark.parametrize('variables', [BARRA2_VAR_WIND_DEFAULT, BARRA2_VAR_WIND_50])
-def test_default_variable_lists_are_known(variables: list[str]) -> None:
-    """Wind components in the default lists are covered by BARRA2_WIND_VARS, and come in u/v pairs."""
+@pytest.mark.parametrize('preset', ['wind', 'wind+density', 'wind+stability'])
+def test_wind_presets_hold_known_pairs(preset: str) -> None:
+    """Wind components in the wind presets are covered by BARRA2_WIND_VARS, and come in u/v pairs."""
+    variables = BARRA2_PRESETS[preset]
     pairs = {entry[:2] for entry in BARRA2_WIND_VARS}
     components = [v for v in variables if v.startswith(('ua', 'va', 'uas', 'vas'))]
     assert components
@@ -226,7 +258,7 @@ def test_url_template_formats_fully(domain: str, freq: str) -> None:
 @pytest.mark.parametrize('domain', BARRA2_DOMAINS)
 def test_fx_url_template_formats_fully(domain: str) -> None:
     """The fx template fills with no time range and no month in the file name."""
-    formatted = BARRA2_URL_FX.format(
+    formatted = _BARRA2_URL_FX.format(
         domain=domain, model=BARRA2_DOMAINS[domain], var='orog', latitude=-33.88, longitude=151.18, fileout_type='csv'
     )
     assert not re.search(r'[{}]', formatted)
@@ -237,7 +269,7 @@ def test_fx_url_template_formats_fully(domain: str) -> None:
 
 def test_url_template_uses_only_supplied_fields() -> None:
     """Every placeholder in the templates is one download.py provides."""
-    for url in (BARRA2_URL, BARRA2_URL_FX):
+    for url in (BARRA2_URL, _BARRA2_URL_FX):
         assert set(re.findall(r'{(\w+)', url)) <= set(TEMPLATE_FIELDS)
 
 

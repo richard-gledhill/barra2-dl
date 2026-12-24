@@ -21,6 +21,9 @@ import requests
 import xarray as xr
 
 from barra2_dl.globals import (
+    _BARRA2_URL_BBOX,
+    _BARRA2_URL_FX,
+    _BARRA2_URL_FX_BBOX,
     BARRA2_DOMAINS,
     BARRA2_FIXED_FREQ,
     BARRA2_FIXED_VARS_AUTO,
@@ -28,9 +31,6 @@ from barra2_dl.globals import (
     BARRA2_GRID_SPACING,
     BARRA2_PRESETS,
     BARRA2_URL,
-    BARRA2_URL_BBOX,
-    BARRA2_URL_FX,
-    BARRA2_URL_FX_BBOX,
     BARRA2_VAR_ALIASES,
     BARRA2_VARS,
     FileStatus,
@@ -192,7 +192,7 @@ def point_data_urlfilenames(
     _check_domain_freq(domain, freq)
     if node_selection == 'nearest':
         return _build_pairs(
-            (barra2_url, BARRA2_URL_FX),
+            (barra2_url, _BARRA2_URL_FX),
             {'latitude': latitude, 'longitude': longitude},
             (barra2_vars, domain, freq, '', fileout_type),
             (start_datetime, end_datetime, fileout_prefix),
@@ -205,7 +205,7 @@ def point_data_urlfilenames(
         'west': round(float(longitude) - spacing, 6),
     }
     return _build_pairs(
-        (BARRA2_URL_BBOX, BARRA2_URL_FX_BBOX),
+        (_BARRA2_URL_BBOX, _BARRA2_URL_FX_BBOX),
         box,
         (barra2_vars, domain, freq, 'average4', fileout_type),
         (start_datetime, end_datetime, fileout_prefix),
@@ -265,7 +265,7 @@ def area_data_urlfilenames(
     box = {'north': float(bbox.north), 'south': float(bbox.south), 'east': float(bbox.east), 'west': float(bbox.west)}
     tag = f'area_n{box["north"]:g}_s{box["south"]:g}_e{box["east"]:g}_w{box["west"]:g}'
     return _build_pairs(
-        (BARRA2_URL_BBOX, BARRA2_URL_FX_BBOX),
+        (_BARRA2_URL_BBOX, _BARRA2_URL_FX_BBOX),
         box,
         (barra2_vars, domain, freq, tag, fileout_type),
         (start_datetime, end_datetime, fileout_prefix),
@@ -333,7 +333,7 @@ def nodes_data_urlfilenames(
     }
     tag = f'nodes_n{box["north"]:.4f}_s{box["south"]:.4f}_e{box["east"]:.4f}_w{box["west"]:.4f}'
     return _build_pairs(
-        (BARRA2_URL_BBOX, BARRA2_URL_FX_BBOX),
+        (_BARRA2_URL_BBOX, _BARRA2_URL_FX_BBOX),
         box,
         (barra2_vars, domain, freq, tag, 'netcdf4'),
         (start_datetime, end_datetime, fileout_prefix),
@@ -637,7 +637,7 @@ def _check_variables(variables: list[str], domain: str, freq: str) -> None:
 
 def _lookup_version(var: str, domain: str, freq: str, fixed: bool) -> str:
     """Return the variable_version attribute of one variable's file (any month), or 'latest' if it can't be read."""
-    template = BARRA2_URL_FX if fixed else BARRA2_URL
+    template = _BARRA2_URL_FX if fixed else BARRA2_URL
     url = template.split('?', 1)[0].replace('/ncss/grid/', '/dodsC/')
     url = url.format(domain=domain, model=BARRA2_DOMAINS[domain], freq=freq, var=var, year=2020, month=1) + '.das'
     try:
