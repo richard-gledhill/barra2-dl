@@ -81,7 +81,8 @@ and `check-docs` (`mkdocs build -s`). `ci-ok` aggregates them and is the only re
 `.github/workflows/on-release-main.yml` checks that the release tag matches the `pyproject.toml`
 version, regenerates the changelog and deploys the MkDocs site to GitHub Pages
 on a published GitHub release (requires Pages enabled via Settings → Pages →
-Source: GitHub Actions).
+Source: GitHub Actions). On a release (not a manual run) it also builds the package and publishes it to PyPI by
+Trusted Publishing; see "Releasing" in `CONTRIBUTING.md`.
 
 ## Architecture
 
@@ -91,8 +92,8 @@ There is no class-based orchestrator — callers (see `scripts/example_barra2_dl
 `scripts/example_barra2_dl_netcdf.py` and the README example) chain these modules manually:
 
 1. **`globals.py`** — static configuration: BARRA2 URL templates
-   (`BARRA2_URL_AUS11_1HR`, `BARRA2_URL_AUST04_1HR`) with `.format()` placeholders
-   for variable/year/month/lat/lon/time range; variable lists
+   (`BARRA2_URL` and its fixed-field and bounding-box variants) with `.format()` placeholders
+   for domain/frequency/variable/year/month/location/time range; variable lists
    (`BARRA2_VAR_WIND_DEFAULT`, `BARRA2_VAR_WIND_50`); the `(ua, va, height)` tuples
    in `BARRA2_WIND_VARS` used later by `convert.py`; and `BARRA2_INDEX`, the join
    key columns (`time`, `station`, lat, lon) used by `merge.py`. Two datasets are

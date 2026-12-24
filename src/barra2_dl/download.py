@@ -8,7 +8,6 @@ import re
 import sys
 import threading
 import time
-import warnings
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -30,8 +29,6 @@ from barra2_dl.globals import (
     BARRA2_GRID_SPACING,
     BARRA2_PRESETS,
     BARRA2_URL,
-    BARRA2_URL_AUS11_1HR,
-    BARRA2_URL_AUST04_1HR,
     BARRA2_URL_BBOX,
     BARRA2_URL_FX,
     BARRA2_URL_FX_BBOX,
@@ -62,12 +59,6 @@ __all__ = [
 
 # region Constants and types
 type URLFilenamePair = tuple[str, str]
-
-# deprecated pre-filled url templates -> the (domain, freq) they are filled for
-_DEPRECATED_URLS = {
-    BARRA2_URL_AUS11_1HR: ('AUS-11', '1hr'),
-    BARRA2_URL_AUST04_1HR: ('AUST-04', '1hr'),
-}
 
 # seconds to wait before each retry of a timeout, connection error, server error (5xx) or empty response
 _RETRY_DELAYS = (1, 2, 4)
@@ -149,8 +140,7 @@ def point_data_urlfilenames(
     f'{fileout_prefix}_{domain}_{freq}_average4_{var}_{time_start[:10]}_{time_end[:10]}.nc'.
 
     Args:
-        barra2_url (str): BARRA2_URL from barra2_dl.globals. The pre-filled BARRA2_URL_AUS11_1HR and
-            BARRA2_URL_AUST04_1HR still work but are deprecated; they set domain and freq themselves.
+        barra2_url (str): BARRA2_URL from barra2_dl.globals, or another template with a {freq} placeholder.
         barra2_vars (list): Use from barra2-dl.globals, a preset from preset_variables, or set explicitly.
             Aliases in BARRA2_VAR_ALIASES (ua10m, va10m) are downloaded under their server name (uas, vas).
         latitude (float |int):  Point latitude.
@@ -169,8 +159,8 @@ def point_data_urlfilenames(
 
     Raises:
         ValueError: If fileout_type is not 'csv_file' or 'netcdf4' (or is csv with average4), node_selection is not
-            'nearest' or 'average4', the domain and freq are not in BARRA2_FREQS, or a variable is not available at
-            that domain and freq.
+            'nearest' or 'average4', barra2_url has no {freq} placeholder, the domain and freq are not in BARRA2_FREQS,
+            or a variable is not available at that domain and freq.
 
     Examples:
         >>> from barra2_dl.globals import BARRA2_URL
@@ -197,7 +187,10 @@ def point_data_urlfilenames(
     if node_selection not in ('nearest', 'average4'):
         raise ValueError(f'node_selection <{node_selection}> is not supported here; use nearest or average4.')
     fileout_type = _resolve_fileout_type(fileout_type, node_selection)
-    domain, freq = _resolve_domain_freq(barra2_url, domain, freq)
+    # a template filled in for one frequency would build urls that ignore domain and freq
+    if '{freq}' not in barra2_url:
+        raise ValueError('barra2_url has no {freq} placeholder; pass BARRA2_URL with domain= and freq= instead.')
+    _check_domain_freq(domain, freq)
     if node_selection == 'nearest':
         return _build_pairs(
             (barra2_url, BARRA2_URL_FX),
@@ -555,21 +548,6 @@ def _resolve_fileout_type(fileout_type: str | None, node_selection: str) -> str:
     if grid and fileout_type != 'netcdf4':
         raise ValueError(f'{node_selection} downloads a grid, which can only be netcdf4, not {fileout_type}.')
     return fileout_type
-
-
-def _resolve_domain_freq(barra2_url: str, domain: str, freq: str) -> tuple[str, str]:
-    """Return the domain and freq, taking them from a deprecated pre-filled url template, and check them."""
-    # a template without a {freq} placeholder is a deprecated pre-filled one, which fixes the domain and freq
-    if '{freq}' not in barra2_url:
-        warnings.warn(
-            'Pre-filled BARRA2 url templates such as BARRA2_URL_AUS11_1HR are deprecated; '
-            'pass BARRA2_URL with domain= and freq= instead.',
-            DeprecationWarning,
-            stacklevel=3,
-        )
-        domain, freq = _DEPRECATED_URLS.get(barra2_url, (domain, freq))
-    _check_domain_freq(domain, freq)
-    return domain, freq
 
 
 def _build_pairs(
