@@ -30,6 +30,10 @@ download, merge and output pipeline, which was the main defect of the fork the f
      output naming, the download preview. `gui/` holds only widgets, layout, state and threading.
   4. The engine reports through return values, the progress callback and logging; interfaces decide what the user sees.
 
+*Note, 2026-12-23 (issue #194): the owner decided to keep a single package and not use a uv workspace. Revisit if the
+GUI needs its own release cadence, its pins conflict with the library's, or the wind app is to live in this
+repository.*
+
 ## Alternatives considered
 
 - A `core/` folder: churn in every import for no new boundary.

@@ -1,0 +1,36 @@
+# Settings for the guard_docs.py hook. Paths are relative to the repository root and matched case-insensitively.
+#
+# redirects:        a file path the agent workflows write by default, and where it belongs instead.
+# prefix_redirects: the same for every file under a folder.
+# protected_dirs:   folders whose existing files only the owner edits; new files can still be created.
+#
+# Each block below is a preset for one agent skill set. Uncomment the blocks for the skill sets you use: they
+# combine, as long as no path appears twice.
+# conventions.md and constraints.md are always protected and aren't set here.
+
+protected_dirs = []  # e.g. ["docs/development/requirements/"]
+
+# Preset: addy-osmani (default). Addy Osmani's agent skills: /spec writes SPEC.md, and the planning skills
+# write tasks/plan.md and tasks/todo.md.
+redirects."spec.md" = "docs/development/plan/SPEC.md"
+redirects."docs/development/spec.md" = "docs/development/plan/SPEC.md"
+redirects."plan.md" = "docs/development/plan/plan.md"
+redirects."tasks/plan.md" = "docs/development/plan/plan.md"
+redirects."todo.md" = "docs/development/plan/todo.md"
+redirects."tasks/todo.md" = "docs/development/plan/todo.md"
+redirects."constraints.md" = "docs/development/constraints.md"
+prefix_redirects."tasks/" = "docs/development/plan/"
+prefix_redirects."docs/development/tasks/" = "docs/development/plan/"
+
+# Preset: matt-pocock. Matt Pocock's skills: a glossary, ADRs and agent notes under docs/. Its .scratch/ folder is
+# local scratch space and stays allowed.
+# redirects."glossary.md" = "CONTEXT.md"
+# prefix_redirects."docs/adr/" = "docs/development/adr/"
+# prefix_redirects."docs/agents/" = "docs/development/agents/"
+
+# Preset: elephant-goldfish. Google's Elephant-Goldfish skills: design docs and a concepts brief.
+# redirects."concepts_brief.md" = "docs/development/requirements/concepts_brief.md"
+# prefix_redirects."docs/designs/" = "docs/development/architecture/"
+
+# Preset: claude-plan-mode. Claude Code's plan mode writes plans outside the repository unless plansDirectory is
+# set in .claude/settings.json, so it needs no redirects here.

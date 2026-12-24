@@ -33,6 +33,10 @@ override any default paths in skills or commands:
   `docs/development/plan/archive/<YYYY-MM-feature>/`. If `plan/` already holds an unfinished plan for different work,
   stop and ask.
 - ADRs: `docs/development/adr/`, format `ADR-NNN-title.md`; continue the existing sequence
+- Proposals: start as a GitHub issue. Write `docs/development/rfcs/RFC-NNN-title.md` only when the design is too large
+  to settle in an issue, or the owner asks, and link the issue and the file to each other (see its `README.md`)
+- A hook (`.claude/hooks/guard_docs.py`) redirects misplaced development docs and blocks edits to `conventions.md` and
+  `constraints.md`; follow its message, or ask the owner to make the edit
 - Never write development docs into the MkDocs content under `docs/` outside `development/`. You may edit and add
   MkDocs pages and `mkdocs.yml` when a change needs it; add new pages to `nav:` and run `make docs-test`.
 

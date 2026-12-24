@@ -229,3 +229,6 @@ fabric.properties
 # Agent skills installed locally via npx skills
 .claude/skills/
 skills-lock.json
+# Claude Code worktrees and per-user settings
+.claude/worktrees/
+.claude/settings.local.json

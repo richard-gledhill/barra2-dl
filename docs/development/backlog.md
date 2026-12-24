@@ -56,5 +56,3 @@ fail loudly once the bug is fixed, so remove the `xfail` in the same change.
 - Add `tox.ini` with `tox-uv` for local multi-version runs (CI's matrix already covers this).
 - Ruff niceties from the template: `fix = true`, explicit `target-version`, `format.preview`.
 - Add the `pretty-format-json` pre-commit hook if JSON files are added.
-- Add the template's `.claude/hooks/guard_docs.py` PreToolUse hook to enforce the development-docs paths and protect
-  `conventions.md` and `constraints.md` from agent edits.
