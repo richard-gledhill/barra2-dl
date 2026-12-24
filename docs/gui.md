@@ -64,7 +64,7 @@ and for a mast a **Latitude** and **Longitude**. An area has no place boxes: its
 | Start, End | The first and last day to download, inclusive |
 | Domain | `AUS-11` (the default; see [why](#why-aus-11-is-the-default)) or `AUST-04` |
 | Frequency | `1hr`, or `20min` on `AUST-04` only. Changing the domain resets the frequency if it no longer applies |
-| Preset | Which variables to download. A note under the box lists them. `wind+density` is the default |
+| Preset | Which variables to download. A note under the box lists them. `wind+density` is the default. `extremes` gusts are [biased high](barra2-data.md#gusts-wsgsmax-are-biased-high) |
 | Mast nodes | `nearest`: the one node nearest the mast. `average4`: the four nodes around it, averaged with inverse-distance weights. Greyed out for an area, and for a mast whose nodes you have chosen |
 | Output | `netcdf` (the form's default) or `csv`. An area can only be written as `netcdf` |
 | Cache folder, Output folder | See [Where the files go](#where-the-files-go) |

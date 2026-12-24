@@ -229,6 +229,17 @@ The code is released under the [MIT licence](https://github.com/richard-gledhill
 The BARRA2 data is not covered by the MIT licence. It is provided by the Bureau of Meteorology under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/), so attribute the Bureau of Meteorology when you use or share it. The variable inventory shipped in the package (`src/barra2_dl/data/barra2_variables.csv`) is compiled from the Bureau of Meteorology and NCI metadata for that data.
 
 
+## Citation
+
+If you use BARRA2 data, cite both of these (see
+[how to cite](https://richard-gledhill.github.io/barra2-dl/barra2-data/#how-to-cite)):
+
+- Bureau of Meteorology (2023). Bureau of Meteorology Atmospheric high-resolution Regional Reanalysis for Australia -
+  Version 2 (BARRA2). NCI Australia. <https://doi.org/10.25914/1X6G-2V48>
+- Su, C.-H., et al. (2025). The Australian regional atmospheric reanalysis system, version 2 - BARRA2. Journal of
+  Southern Hemisphere Earth Systems Science, 75, ES25032. <https://doi.org/10.1071/ES25032>
+
+
 ## Roadmap
 
 Implemented: AUS-11 at `1hr` and AUST-04 at `1hr` and `20min`; wind variables at 10 to 1500 m; variable presets and
@@ -250,7 +261,8 @@ The work is planned as a series of requirements documents (RFCs), set out in the
 
 Also under consideration, not yet scheduled (see the roadmap above and the [backlog](https://github.com/richard-gledhill/barra2-dl/blob/main/docs/development/backlog.md)): a command-line tool, derived variables
 (air density, shear, veer, hub-height speed), a data-quality summary report, and downloading only new data.
-The AUS-22 domain is not currently planned.
+barra2-dl covers AUS-11 and AUST-04, not the AUS-22 ensemble or daily and monthly data. See
+[BARRA2 data](https://richard-gledhill.github.io/barra2-dl/barra2-data/) for full coverage and known problems in the data.
 
 ## Contributing
 Refer to [Contributing.md](https://github.com/richard-gledhill/barra2-dl/blob/main/CONTRIBUTING.md)

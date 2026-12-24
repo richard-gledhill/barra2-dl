@@ -25,7 +25,7 @@ The `[settings]` table holds what a run does. `start` and `end` are required; ev
 | `end` | date | required | Last day, inclusive |
 | `domain` | text | `"AUS-11"` | `"AUS-11"` (BARRA-R2) or `"AUST-04"` (BARRA-C2) |
 | `freq` | text | `"1hr"` | `"1hr"`; `"20min"` on `AUST-04` only |
-| `preset` | text | `"wind+density"` | `wind`, `wind+density`, `wind+stability`, `extremes`, `environment` or `site`. The frequency must have every variable of the preset |
+| `preset` | text | `"wind+density"` | `wind`, `wind+density`, `wind+stability`, `extremes`, `environment` or `site`. The frequency must have every variable of the preset. `extremes` gusts are [biased high](barra2-data.md#gusts-wsgsmax-are-biased-high) |
 | `node_selection` | text | `"nearest"` | `"nearest"` or `"average4"`, for a point site. A site with `nodes`, a box or a `polygon` sets its own, and `"area"` or `"nodes"` are rejected here |
 | `format` | text | `"csv"` | The output: `"csv"` (with a metadata header) or `"netcdf"`. A box or `polygon` site needs `"netcdf"` |
 | `download` | text | `"netcdf4"` | The download format: `"netcdf4"`, or `"csv"` for a nearest-node point site with csv output |
