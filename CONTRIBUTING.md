@@ -39,7 +39,7 @@ ruff format --check --diff .
 
 Directories excluded from `ruff` (`.venv`, `.git`, `build`, etc.) are configured in
 `pyproject.toml`'s `[tool.ruff]` section. These steps are mandatory during the CI, and
-`make lint` / `make check` run them all together (see [Makefile](Makefile)).
+`make lint` / `make check` run them all together (see [Makefile](https://github.com/richard-gledhill/barra2-dl/blob/main/Makefile)).
 
 ## Type checks
 
@@ -89,7 +89,7 @@ Before submitting your code please do the following steps:
 6. Run `pytest` again to make sure it is still working
 7. Run `mypy` to ensure that types are correct
 8. Run `ruff check` and `ruff format --check` to ensure that style is correct
-9. Run `mkdocs build -s` (`make docs-test`) to ensure that docs build cleanly
+9. Run `make docs-test` to check that only user pages are published and the docs build cleanly
 
 Or just run `make check` and `make test`, which cover all of the above.
 

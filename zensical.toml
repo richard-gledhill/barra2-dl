@@ -1,0 +1,66 @@
+[project]
+site_name = "barra2-dl"
+site_description = "A tool for downloading BARRA version 2 (BARRA2) atmospheric reanalysis data."
+site_author = "akarich73"
+site_url = "https://richard-gledhill.github.io/barra2-dl"
+repo_url = "https://github.com/richard-gledhill/barra2-dl"
+repo_name = "richard-gledhill/barra2-dl"
+edit_uri = "edit/main/docs/"
+copyright = "Copyright (c) 2024 Richard Gledhill, MIT licence."
+
+# docs/development/ holds internal docs
+exclude_docs = """
+development/
+"""
+
+nav = [
+  { "Home" = "index.md" },
+  { "How to use" = "how-to-use.md" },
+  { "Notebook GUI" = "gui.md" },
+  { "Project-file reference" = "project-file.md" },
+  { "BARRA2 data" = "barra2-data.md" },
+  { "Modules" = "modules.md" },
+  { "Changelog" = "changelog.md" },
+  { "Contributing" = "contributing.md" },
+]
+
+[project.theme]
+# The Material for MkDocs look; Zensical's default is "modern".
+variant = "classic"
+custom_dir = "overrides"
+
+[project.theme.icon]
+repo = "fontawesome/brands/github"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "white"
+accent = "deep orange"
+toggle.icon = "material/brightness-7"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "black"
+accent = "deep orange"
+toggle.icon = "material/brightness-4"
+toggle.name = "Switch to light mode"
+
+# No PyPI social link yet: add it once the first release is on PyPI.
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/richard-gledhill/barra2-dl"
+
+# Setting this list replaces Zensical's default set of extensions. The pages use only these; add one here before
+# using its syntax (admonitions, tabs, task lists and so on).
+[project.markdown_extensions]
+toc.permalink = true
+tables = {}
+"markdown.extensions.fenced_code" = {}
+pymdownx.snippets.base_path = ["."]
+pymdownx.snippets.check_paths = true
+
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["src"]

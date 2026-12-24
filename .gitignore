@@ -129,8 +129,9 @@ instance/
 # Scrapy stuff:
 .scrapy
 
-# MkDocs documentation
+# Zensical documentation and build cache
 site/
+.cache/
 
 # PyBuilder
 target/
@@ -157,9 +158,6 @@ ENV/
 
 # Rope project settings
 .ropeproject
-
-# mkdocs documentation
-/site
 
 # mypy
 .mypy_cache/

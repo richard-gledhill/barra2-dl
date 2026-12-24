@@ -1,7 +1,6 @@
 """This module checks the development-docs layout, that the docs build excludes it, and the guard hook's set-up."""
 
 import json
-import re
 import tomllib
 from pathlib import Path
 
@@ -42,17 +41,9 @@ def test_dev_docs_protected_file_exists(name: str) -> None:
 
 
 def test_docs_site_excludes_development_folder() -> None:
-    """The site config, `zensical.toml` or else `mkdocs.yml`, keeps the development docs unpublished."""
-    zensical = ROOT / 'zensical.toml'
-    if zensical.is_file():
-        excluded = tomllib.loads(zensical.read_text(encoding='utf-8'))['project']['exclude_docs']
-    else:
-        # read as text: mkdocs.yml has tags a safe YAML load rejects
-        config = (ROOT / 'mkdocs.yml').read_text(encoding='utf-8')
-        block = re.search(r'^exclude_docs: \|\n((?:[ \t]+.*\n)+)', config, re.MULTILINE)
-        assert block is not None
-        excluded = block[1]
-    assert 'development/' in excluded.split()
+    """The site config keeps the development docs unpublished."""
+    config = tomllib.loads((ROOT / 'zensical.toml').read_text(encoding='utf-8'))
+    assert 'development/' in config['project']['exclude_docs'].split()
 
 
 def test_adr_dir_points_at_adr_folder() -> None:

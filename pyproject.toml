@@ -59,9 +59,9 @@ dev = [
     "ruff>=0.9.10,<0.18.0",
 ]
 docs = [
-    "mkdocs>=1.6,<2",
-    "mkdocs-material>=9.7,<10",
     "mkdocstrings[python]>=1.0,<2",
+    # 0.x: a minor release may break the build, so each one is a separate Dependabot PR
+    "zensical>=0.1.7,<0.2",
 ]
 
 # The notebook GUI in scripts/gui (ADR-006): a group, not an extra, so it is not part of the published package.

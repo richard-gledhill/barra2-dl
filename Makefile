@@ -44,12 +44,14 @@ clean-build: ## Clean build artifacts
 	@uv run python -c "import shutil; import os; shutil.rmtree('dist') if os.path.exists('dist') else None"
 
 .PHONY: docs-test
-docs-test: ## Test if documentation can be built without warnings or errors
-	@uv run mkdocs build -s
+docs-test: ## Check only user pages are published and the site builds without warnings or errors
+	@uv run pytest tests/docs -q
+	@uv run zensical build --clean --strict
+	@uv run pytest tests/docs/check_built_site.py -q
 
 .PHONY: docs
 docs: ## Build and serve the documentation
-	@uv run mkdocs serve
+	@uv run zensical serve
 
 .PHONY: help
 help:
