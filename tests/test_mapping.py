@@ -15,7 +15,7 @@ import xarray as xr
 
 import barra2_dl.download
 from barra2_dl.download import CacheMismatchError
-from barra2_dl.globals import BARRA2_DOMAINS, BARRA2_GRID_SPACING, BARRA2_URL_FX
+from barra2_dl.globals import _BARRA2_URL_FX, BARRA2_DOMAINS, BARRA2_GRID_SPACING
 from barra2_dl.mapping import (
     BoundaryFileError,
     GridNode,
@@ -611,7 +611,7 @@ def test_nearest_nodes_when_the_server_fails_raises_after_the_retries(
 )
 def test_nearest_nodes_live_returns_nodes_of_the_full_domain_grid(domain: str, lat: float, lon: float) -> None:
     """Every node is a value of the domain's own latitude and longitude axes, read over OPeNDAP (RFC-005 5.1)."""
-    url = BARRA2_URL_FX.split('?')[0].replace('/ncss/grid/', '/dodsC/')
+    url = _BARRA2_URL_FX.split('?')[0].replace('/ncss/grid/', '/dodsC/')
     text = requests.get(
         url.format(domain=domain, model=BARRA2_DOMAINS[domain], var='orog') + '.ascii?lat,lon', timeout=120
     ).text

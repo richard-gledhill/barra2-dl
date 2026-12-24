@@ -8,6 +8,9 @@ The public API is every name in the `__all__` of `convert`, `download`, `globals
 the run summary that `site_result_to_dict` returns are covered too; the run summary carries a `schema_version`, the
 project file has none.
 
+Treat the lists and dictionaries in `globals` as read-only: editing one changes it for the whole program. Copy it first,
+for example `list(BARRA2_PRESETS['wind'])`, if you want to change it.
+
 Releases follow [semantic versioning](https://semver.org/). Before 1.0 a breaking change comes only in a minor release
 (such as 0.7.0), never in a patch release; from 1.0, only in a major release. A breaking change is marked with `!` after
 the commit type and listed first in the GitHub release notes; the [changelog](changelog.md) is generated from the

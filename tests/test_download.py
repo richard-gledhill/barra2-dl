@@ -18,15 +18,13 @@ from pandas import Timestamp
 import barra2_dl.download
 import barra2_dl.globals
 from barra2_dl.globals import (
+    _BARRA2_URL_FX,
     BARRA2_DOMAINS,
     BARRA2_FIXED_FREQ,
     BARRA2_FREQS,
     BARRA2_PRESET_DEFAULT,
     BARRA2_PRESETS,
     BARRA2_URL,
-    BARRA2_URL_FX,
-    BARRA2_VAR_WIND_50,
-    BARRA2_VAR_WIND_DEFAULT,
     BARRA2_VARS,
     BARRA2_WIND_VARS,
 )
@@ -39,8 +37,11 @@ live_network = pytest.mark.skipif(not os.environ.get('BARRA2_LIVE'), reason='liv
 # every (domain, freq) barra2-dl can download
 DOMAIN_FREQS = [(domain, freq) for domain, freqs in BARRA2_FREQS.items() for freq in freqs]
 
-# every variable named in the wind table or the default list, which must exist on every (domain, freq)
-LISTED_VARS = sorted({name for entry in BARRA2_WIND_VARS for name in entry[:2]} | set(BARRA2_VAR_WIND_DEFAULT))
+# a few 50 m variables, to keep the download tests small
+VARS_50M = ['ua50m', 'va50m', 'ta50m']
+
+# every variable named in the wind table, and ta50m, which must exist on every (domain, freq)
+LISTED_VARS = sorted({name for entry in BARRA2_WIND_VARS for name in entry[:2]} | {'ta50m'})
 
 
 class _FakeResponse:
@@ -189,7 +190,7 @@ def test_point_data_urlfilenames_mid_month_start() -> None:
     [
         (
             BARRA2_URL,
-            BARRA2_VAR_WIND_50,
+            VARS_50M,
             LatLonPoint(-23.5527472, 133.3961111).lat,
             LatLonPoint(-23.5527472, 133.3961111).lon,
             datetime.strptime('2023-01-01T00:00:00Z', '%Y-%m-%dT%H:%M:%SZ'),
@@ -369,7 +370,7 @@ def test_point_data_urlfilenames_alias_and_server_name_download_once() -> None:
 
 @pytest.mark.parametrize(
     'url',
-    [BARRA2_URL.replace('{domain}', 'AUS-11').replace('{model}', 'BARRA-R2').replace('{freq}', '1hr'), BARRA2_URL_FX],
+    [BARRA2_URL.replace('{domain}', 'AUS-11').replace('{model}', 'BARRA-R2').replace('{freq}', '1hr'), _BARRA2_URL_FX],
     ids=['pre-filled', 'fixed-field'],
 )
 def test_point_data_urlfilenames_rejects_a_template_without_freq(url: str) -> None:
@@ -923,7 +924,7 @@ def test_download_serial(domain: str, freq: str, tmp_path: Path) -> None:
     download_folder.mkdir()
     urlfilenames = barra2_dl.download.point_data_urlfilenames(
         BARRA2_URL,
-        BARRA2_VAR_WIND_50,
+        VARS_50M,
         LatLonPoint(-23.5527472, 133.3961111).lat,
         LatLonPoint(-23.5527472, 133.3961111).lon,
         datetime(2023, 1, 1),
@@ -985,7 +986,7 @@ def test_download_multithread(domain: str, freq: str, tmp_path: Path) -> None:
     download_folder.mkdir()
     urlfilenames = barra2_dl.download.point_data_urlfilenames(
         BARRA2_URL,
-        BARRA2_VAR_WIND_50,
+        VARS_50M,
         LatLonPoint(-23.5527472, 133.3961111).lat,
         LatLonPoint(-23.5527472, 133.3961111).lon,
         datetime(2023, 1, 1),

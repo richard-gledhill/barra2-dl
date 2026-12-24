@@ -13,7 +13,7 @@ from pathlib import Path
 import requests
 
 import barra2_dl
-from barra2_dl.globals import BARRA2_DOMAINS, BARRA2_URL, BARRA2_URL_FX_BBOX
+from barra2_dl.globals import BARRA2_DOMAINS, BARRA2_URL, _BARRA2_URL_FX_BBOX
 
 OUT = Path(__file__).resolve().parents[1] / 'tests' / 'data'
 LAT, LON = -23.55, 133.40
@@ -54,7 +54,7 @@ def save(pairs: list[tuple[str, str]]) -> None:
 def save_node_boxes() -> None:
     """Download the orog grid for each box in NODE_BOXES as ncss_box_<name>.nc."""
     for name, (domain, north, south, east, west) in NODE_BOXES.items():
-        url = BARRA2_URL_FX_BBOX.format(
+        url = _BARRA2_URL_FX_BBOX.format(
             domain=domain,
             model=BARRA2_DOMAINS[domain],
             var='orog',
@@ -74,7 +74,7 @@ def save_node_boxes() -> None:
 def save_node_lookups() -> None:
     """Download the fixed-field grids in NODE_LOOKUPS as <name>.nc."""
     for name, (domain, var, north, south, east, west) in NODE_LOOKUPS.items():
-        url = BARRA2_URL_FX_BBOX.format(
+        url = _BARRA2_URL_FX_BBOX.format(
             domain=domain,
             model=BARRA2_DOMAINS[domain],
             var=var,

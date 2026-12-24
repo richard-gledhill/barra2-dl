@@ -91,13 +91,14 @@ tied together only by `__init__.py` (`from . import convert, download, mapping, 
 There is no class-based orchestrator — callers (see `scripts/example_barra2_dl_csv.py`,
 `scripts/example_barra2_dl_netcdf.py` and the README example) chain these modules manually:
 
-1. **`globals.py`** — static configuration: BARRA2 URL templates
-   (`BARRA2_URL` and its fixed-field and bounding-box variants) with `.format()` placeholders
-   for domain/frequency/variable/year/month/location/time range; variable lists
-   (`BARRA2_VAR_WIND_DEFAULT`, `BARRA2_VAR_WIND_50`); the `(ua, va, height)` tuples
+1. **`globals.py`** — static configuration: the BARRA2 point URL template
+   (`BARRA2_URL`, with private fixed-field and bounding-box variants) with `.format()` placeholders
+   for domain/frequency/variable/year/month/location/time range; the variable inventory
+   (`BARRA2_VARS`, `BARRA2_VAR_INFO`) and named variable lists (`BARRA2_PRESETS`); the `(ua, va, height)` tuples
    in `BARRA2_WIND_VARS` used later by `convert.py`; and `BARRA2_INDEX`, the join
    key columns (`time`, `station`, lat, lon) used by `merge.py`. Two datasets are
-   supported: AUS-11 (BARRA-R2) and AUST-04 (BARRA-C2), each 1-hourly only.
+   supported: AUS-11 (BARRA-R2) at 1hr and AUST-04 (BARRA-C2) at 1hr or 20min. Each name in `__all__`
+   has a docstring under it, which puts it on the Modules page.
 
 2. **`download.py`** — turns a variable list + point + date range into
    `(url, filename)` pairs (`point_data_urlfilenames`), one URL per variable per
