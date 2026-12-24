@@ -2,10 +2,11 @@
 name = "barra2-dl"
 version = "0.6.0"
 description = "A tool for downloading BARRA version 2 (BARRA2) atmospheric reanalysis data."
-authors = [{ name = "akarich73", email = "rich_gledhill@hotmail.com" }]
+authors = [{ name = "akarich73" }]
 requires-python = ">=3.12,<4"
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 keywords = [
     "downloader",
     "barra2",
@@ -24,6 +25,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Atmospheric Science",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Operating System :: OS Independent",
+    "Typing :: Typed",
 ]
 dependencies = [
     "pandas>=2.2.3,<4",
@@ -36,6 +38,9 @@ dependencies = [
 
 [project.urls]
 Repository = "https://github.com/richard-gledhill/barra2-dl"
+Documentation = "https://richard-gledhill.github.io/barra2-dl/"
+Changelog = "https://richard-gledhill.github.io/barra2-dl/changelog/"
+Issues = "https://github.com/richard-gledhill/barra2-dl/issues"
 
 [dependency-groups]
 dev = [
