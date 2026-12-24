@@ -18,7 +18,7 @@ Domain language (BARRA2, AUS-11, AUST-04, `ua`/`va`, `phi_met`) is defined in [C
 
 ## Development docs location
 
-All development documentation lives under `docs/development/`, which is excluded from the MkDocs site. These paths
+All development documentation lives under `docs/development/`, which is excluded from the docs site. These paths
 override any default paths in skills or commands:
 
 - Constraints: `docs/development/constraints.md` — the tool-enforced quality bar; read before writing code, never
@@ -37,8 +37,8 @@ override any default paths in skills or commands:
   to settle in an issue, or the owner asks, and link the issue and the file to each other (see its `README.md`)
 - A hook (`.claude/hooks/guard_docs.py`) redirects misplaced development docs and blocks edits to `conventions.md` and
   `constraints.md`; follow its message, or ask the owner to make the edit
-- Never write development docs into the MkDocs content under `docs/` outside `development/`. You may edit and add
-  MkDocs pages and `mkdocs.yml` when a change needs it; add new pages to `nav:` and run `make docs-test`.
+- Never write development docs into the site content under `docs/` outside `development/`. You may edit and add
+  site pages and `zensical.toml` when a change needs it; add new pages to `nav` and run `make docs-test`.
 
 ## Commands
 
@@ -51,8 +51,8 @@ make lint                 # pre-commit run -a (incl. ruff check + ruff format); 
 make check                 # lockfile check; lint; uv pip check (what CI's `quality` job runs)
 make test                 # uv run python -m pytest --doctest-modules --cov --cov-report=term-missing
 make build                # uv build: sdist and wheel into dist/
-make docs                  # uv run mkdocs serve
-make docs-test             # uv run mkdocs build -s
+make docs                  # uv run zensical serve
+make docs-test             # published-page tests, then a strict zensical build
 ```
 
 `make check` and `make test` together are "everything" — CI runs them as separate jobs
@@ -81,9 +81,9 @@ Notes on test config (`pyproject.toml` `[tool.pytest.ini_options]`):
 CI (`.github/workflows/main.yml`) runs `quality` (pre-commit incl.
 ruff, mypy, deptry, lockfile/pip checks), `tests-and-type-check` (`make test` + mypy,
 matrixed over Python 3.12–3.14; a docs-only PR runs `quick-tests`, `make test` once, instead),
-and `check-docs` (`mkdocs build -s`). `ci-ok` aggregates them and is the only required check.
+and `check-docs` (`make docs-test`). `ci-ok` aggregates them and is the only required check.
 `.github/workflows/on-release-main.yml` checks that the release tag matches the `pyproject.toml`
-version, regenerates the changelog and deploys the MkDocs site to GitHub Pages
+version, regenerates the changelog and deploys the Zensical site to GitHub Pages
 on a published GitHub release (requires Pages enabled via Settings → Pages →
 Source: GitHub Actions). On a release (not a manual run) it also builds the package and publishes it to PyPI by
 Trusted Publishing; see "Releasing" in `CONTRIBUTING.md`.

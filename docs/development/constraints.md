@@ -13,7 +13,7 @@ A change is done only when both pass on a clean tree:
   `mypy src/barra2_dl tests scripts/gui`, `deptry src` and `uv pip check`.
 - `make test`: `pytest --doctest-modules --cov --cov-report=term-missing` (fails if total coverage is under 95%).
 
-CI runs these as the `quality` and `tests-and-type-check` jobs, plus `check-docs` (`mkdocs build -s`). The `ci-ok`
+CI runs these as the `quality` and `tests-and-type-check` jobs, plus `check-docs` (`make docs-test`). The `ci-ok`
 job aggregates them and is the only check the branch ruleset should require.
 
 ## Supported versions

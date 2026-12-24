@@ -1,8 +1,8 @@
 # Development docs
 
-Everything about *building* this project lives here. This folder is excluded from the MkDocs site
-(`exclude_docs` in `mkdocs.yml`), so nothing in it is published. Anything users should read belongs in
-the MkDocs part of `docs/`, one level up.
+Everything about *building* this project lives here. This folder is excluded from the docs site
+(`exclude_docs` in `zensical.toml`), so nothing in it is published. Anything users should read belongs in
+the published part of `docs/`, one level up.
 
 | Path | What goes there |
 |---|---|

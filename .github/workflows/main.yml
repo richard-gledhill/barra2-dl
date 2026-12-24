@@ -129,13 +129,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # Needs both default groups: zensical builds the site and pytest checks what it publishes.
       - name: Set up the environment
         uses: ./.github/actions/setup-python-env
-        with:
-          no-group: dev
 
       - name: Check if documentation can be built
-        run: uv run mkdocs build -s
+        run: make docs-test
 
   ci-ok:
     # The ruleset's only required check, so renaming a job or changing the matrix never
