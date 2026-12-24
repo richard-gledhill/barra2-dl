@@ -23,7 +23,8 @@ Python 3.12, 3.13 and 3.14, all exercised by the CI matrix. `requires-python` is
 ## Type checking
 
 mypy is configured in `pyproject.toml`: `check_untyped_defs`, `disallow_any_unimported`, `no_implicit_optional`,
-`warn_return_any`, `warn_unused_ignores`, `show_error_codes`. `disallow_untyped_defs` is off; see the backlog.
+`warn_return_any`, `warn_unused_ignores`, `show_error_codes`. `disallow_untyped_defs` is on, so every function is
+annotated.
 
 ## Lint and security
 

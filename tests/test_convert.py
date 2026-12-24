@@ -1,5 +1,7 @@
 """This module contains the barra2.convert test function(s)."""
 
+from typing import Any
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -24,7 +26,7 @@ def test_calculate_wind_speed(u: float, v: float, expected: float) -> None:
     assert barra2_dl.convert.calculate_wind_speed(u, v) == expected
 
 
-def test_calculate_wind_returns_builtin_float():
+def test_calculate_wind_returns_builtin_float() -> None:
     """Speed and direction are built-in floats, not numpy scalars."""
     assert type(barra2_dl.convert.calculate_wind_speed(3, 4)) is float
     assert type(barra2_dl.convert.calculate_wind_direction(3, 4)) is float
@@ -35,7 +37,7 @@ def test_calculate_wind_returns_builtin_float():
 
 # region wind_components_to_speed
 @pytest.mark.parametrize('ua,va,expected', [([3, 0], [4, 0], [5, 0]), ([0, 0], [0, 0], [0, 0]), (0, 0, 0), (3, 4, 5)])
-def test_wind_components_to_speed(ua, va, expected):
+def test_wind_components_to_speed[T: (float, list[float | int])](ua: T, va: T, expected: T) -> None:
     """Test with parametrization."""
     assert barra2_dl.convert.wind_components_to_speed(ua, va) == expected
 
@@ -44,7 +46,7 @@ def test_wind_components_to_speed(ua, va, expected):
     'ua,va',
     [('3', 4), (3, '4'), (['3', 0], [4, 0]), ([3, 0], ['4', 0]), ([3, 0], [4]), ([3, 0], 4), (3, [4, 0]), ('3', '4')],
 )
-def test_wind_components_to_speed_exception(ua, va):
+def test_wind_components_to_speed_exception(ua: Any, va: Any) -> None:
     """Test with parametrization."""
     with pytest.raises(ValueError):
         barra2_dl.convert.wind_components_to_speed(ua, va)
@@ -66,7 +68,7 @@ def test_wind_components_to_speed_exception(ua, va):
         (1, -1, 315.0),  # Test when u is positive and v is negative
     ],
 )
-def test_calculate_wind_direction(u, v, expected):
+def test_calculate_wind_direction(u: float, v: float, expected: float) -> None:
     """Test with parametrization."""
     assert np.isclose(barra2_dl.convert.calculate_wind_direction(u, v), expected)
 
@@ -76,39 +78,39 @@ def test_calculate_wind_direction(u, v, expected):
 
 # region wind_components_to_direction
 @pytest.mark.parametrize('ua,va', [(2.5, 3), (7, 4)])
-def test_wind_components_to_direction_float_int_input(ua, va):
+def test_wind_components_to_direction_float_int_input(ua: float, va: float) -> None:
     """Test the function with float and integer inputs."""
     assert isinstance(barra2_dl.convert.wind_components_to_direction(ua, va), float)
 
 
 @pytest.mark.parametrize('ua,va', [([2, 3.5, 1], [4, 5, 1.5]), ([5, 2], [0.8, 3])])
-def test_wind_components_to_direction_list_input(ua, va):
+def test_wind_components_to_direction_list_input(ua: list[float | int], va: list[float | int]) -> None:
     """Test the function with list inputs containing both integers and floats."""
     assert isinstance(barra2_dl.convert.wind_components_to_direction(ua, va), list)
     assert all(isinstance(i, float) for i in barra2_dl.convert.wind_components_to_direction(ua, va))
 
 
 @pytest.mark.parametrize('ua,va', [([2, 3], [4])])
-def test_wind_components_to_direction_mismatched_list_lengths(ua, va):
+def test_wind_components_to_direction_mismatched_list_lengths(ua: list[float | int], va: list[float | int]) -> None:
     """Test the function with mismatched list lengths."""
     with pytest.raises(ValueError):
         barra2_dl.convert.wind_components_to_direction(ua, va)
 
 
 @pytest.mark.parametrize('ua,va', [(2, [4]), ([2, '3'], [4, 5])])
-def test_wind_components_to_direction_invalid_input(ua, va):
+def test_wind_components_to_direction_invalid_input(ua: Any, va: Any) -> None:
     """Test the function with inputs not following the correct types."""
     with pytest.raises(ValueError):
         barra2_dl.convert.wind_components_to_direction(ua, va)
 
 
-def test_wind_components_to_direction_list_values():
+def test_wind_components_to_direction_list_values() -> None:
     """List input gives the same values as the scalar function, including zero components."""
     result = barra2_dl.convert.wind_components_to_direction([0, 1, 0], [0, 0, 1])
     assert np.allclose(result, [0.0, 270.0, 180.0])
 
 
-def test_wind_components_numpy_float_scalars():
+def test_wind_components_numpy_float_scalars() -> None:
     """Scalars of the numpy float type (a float subclass) are accepted."""
     assert np.isclose(barra2_dl.convert.wind_components_to_speed(np.float64(3), np.float64(4)), 5.0)
     assert np.isclose(barra2_dl.convert.wind_components_to_direction(np.float64(1), np.float64(0)), 270.0)
@@ -124,7 +126,7 @@ V50 = 'v50m[unit="m s-1"]'
 PHI50 = 'v50m_phi_met[unit="degrees"]'
 
 
-def test_convert_wind_components_adds_speed_and_direction():
+def test_convert_wind_components_adds_speed_and_direction() -> None:
     """A ua/va pair gains speed and meteorological direction columns."""
     df = pd.DataFrame({'time': [1, 2, 3], UA50: [3.0, 0.0, 1.0], VA50: [4.0, 0.0, 0.0]})
 
@@ -135,7 +137,7 @@ def test_convert_wind_components_adds_speed_and_direction():
     assert np.allclose(result[PHI50], [216.8698976, 0.0, 270.0])
 
 
-def test_convert_wind_components_multiple_heights():
+def test_convert_wind_components_multiple_heights() -> None:
     """Each height with both components present is converted independently."""
     df = pd.DataFrame(
         {
@@ -161,7 +163,7 @@ def test_convert_wind_components_multiple_heights():
         {'time': [1], VA50: [4.0]},  # v without u
     ],
 )
-def test_convert_wind_components_nothing_to_convert(columns):
+def test_convert_wind_components_nothing_to_convert(columns: dict[str, list[float]]) -> None:
     """Frames without a complete ua/va pair come back with no new columns."""
     df = pd.DataFrame(columns)
 
@@ -170,7 +172,7 @@ def test_convert_wind_components_nothing_to_convert(columns):
     assert list(result.columns) == list(df.columns)
 
 
-def test_convert_wind_components_surface_wind_column_name():
+def test_convert_wind_components_surface_wind_column_name() -> None:
     """The 10 m surface wind pair is converted to a height-named speed column."""
     df = pd.DataFrame({'uas[unit="m s-1"]': [3.0], 'vas[unit="m s-1"]': [4.0]})
 
@@ -179,7 +181,7 @@ def test_convert_wind_components_surface_wind_column_name():
     assert 'v10m[unit="m s-1"]' in result.columns
 
 
-def test_convert_wind_components_renames_surface_wind_to_alias():
+def test_convert_wind_components_renames_surface_wind_to_alias() -> None:
     """uas/vas come out as ua10m/va10m, beside v10m speed and direction, so every height is named alike."""
     df = pd.DataFrame({'time': [1], 'uas[unit="m s-1"]': [3.0], 'vas[unit="m s-1"]': [4.0]})
 
@@ -196,7 +198,7 @@ def test_convert_wind_components_renames_surface_wind_to_alias():
     assert np.isclose(result['v10m[unit="m s-1"]'].iloc[0], 5.0)
 
 
-def test_convert_wind_components_exact_match_ignores_similar_names():
+def test_convert_wind_components_exact_match_ignores_similar_names() -> None:
     """The uas column is paired with vas, not with uasmax/vasmax, which are left as they are."""
     df = pd.DataFrame(
         {
@@ -214,7 +216,7 @@ def test_convert_wind_components_exact_match_ignores_similar_names():
     assert 'vasmax[unit="m s-1"]' in result.columns
 
 
-def test_convert_wind_components_pressure_level_not_matched_as_height():
+def test_convert_wind_components_pressure_level_not_matched_as_height() -> None:
     """A pressure-level wind (ua200, hPa) is not mistaken for the 200 m height wind (ua200m)."""
     df = pd.DataFrame({'ua200[unit="m s-1"]': [30.0], 'va200[unit="m s-1"]': [40.0], VA50: [4.0]})
 
@@ -223,7 +225,7 @@ def test_convert_wind_components_pressure_level_not_matched_as_height():
     assert list(result.columns) == list(df.columns)
 
 
-def test_convert_wind_components_1500m():
+def test_convert_wind_components_1500m() -> None:
     """The 1500 m pair converts to v1500m columns."""
     df = pd.DataFrame({'ua1500m[unit="m s-1"]': [6.0], 'va1500m[unit="m s-1"]': [8.0]})
 
@@ -233,7 +235,7 @@ def test_convert_wind_components_1500m():
     assert 'v1500m_phi_met[unit="degrees"]' in result.columns
 
 
-def test_convert_wind_components_does_not_modify_input():
+def test_convert_wind_components_does_not_modify_input() -> None:
     """The input frame is left unchanged."""
     df = pd.DataFrame({UA50: [3.0], VA50: [4.0]})
 
@@ -246,7 +248,7 @@ def test_convert_wind_components_does_not_modify_input():
 
 
 # region convert_units
-def test_convert_units_temperature_pressure_precipitation():
+def test_convert_units_temperature_pressure_precipitation() -> None:
     """K, Pa and kg m-2 s-1 columns are converted and their unit suffix renamed."""
     df = pd.DataFrame(
         {
@@ -263,7 +265,7 @@ def test_convert_units_temperature_pressure_precipitation():
     assert np.allclose(result.iloc[0].tolist(), [20.0, 0.0, 1013.25, 3.6])
 
 
-def test_convert_units_leaves_other_columns():
+def test_convert_units_leaves_other_columns() -> None:
     """Columns with other or no units are unchanged."""
     df = pd.DataFrame({'time': ['2023-01-01T00:00:00Z'], UA50: [3.0], 'hurs[unit="%"]': [80.0]})
 
@@ -272,7 +274,7 @@ def test_convert_units_leaves_other_columns():
     assert result.equals(df)
 
 
-def test_convert_units_does_not_modify_input():
+def test_convert_units_does_not_modify_input() -> None:
     """The input frame keeps its SI values and names."""
     df = pd.DataFrame({'tas[unit="K"]': [293.15]})
 

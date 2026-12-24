@@ -15,9 +15,19 @@ repos:
       - id: trailing-whitespace
         exclude: ^CHANGELOG\.md$
 
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: "v0.16.5"
+  # Local hooks run the ruff pinned in uv.lock, so its version has a single source.
+  # --force-exclude applies the pyproject.toml excludes to the file names pre-commit passes.
+  - repo: local
     hooks:
       - id: ruff-check
-        args: [--exit-non-zero-on-fix]
+        name: ruff check
+        entry: uv run ruff check --force-exclude --exit-non-zero-on-fix
+        language: system
+        types_or: [python, pyi, jupyter]
+        require_serial: true
       - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --force-exclude
+        language: system
+        types_or: [python, pyi, jupyter, markdown]
+        require_serial: true

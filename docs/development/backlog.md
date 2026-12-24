@@ -50,9 +50,5 @@ fail loudly once the bug is fixed, so remove the `xfail` in the same change.
 
 ## Tooling and process (from the scratch-cookiecutter-uv template review)
 
-- Turn on `disallow_untyped_defs` in mypy, module by module.
-- After the CI gate PR merges, update the `main` branch ruleset to require only `ci-ok`.
-- Enable "Automatically delete head branches" in the repository settings.
-- Add `tox.ini` with `tox-uv` for local multi-version runs (CI's matrix already covers this).
-- Ruff niceties from the template: `fix = true`, explicit `target-version`, `format.preview`.
+- Ruff niceties from the template: `fix = true`, `format.preview`.
 - Add the `pretty-format-json` pre-commit hook if JSON files are added.

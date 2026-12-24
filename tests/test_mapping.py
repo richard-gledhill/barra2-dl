@@ -99,7 +99,7 @@ def ncss(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
     served.mkdir()
     requested: list[str] = []
 
-    def _get(url: str, **_kwargs) -> _Response:
+    def _get(url: str, **_kwargs: object) -> _Response:
         requested.append(url)
         return _serve(url, served)
 
@@ -587,7 +587,7 @@ def test_nearest_nodes_when_the_server_fails_raises_after_the_retries(
     """A server error is retried, then reported as a NodeLookupError naming the file."""
     attempts: list[str] = []
 
-    def _fail(url: str, **_kwargs) -> _Response:
+    def _fail(url: str, **_kwargs: object) -> _Response:
         attempts.append(url)
         return _Response(503)
 

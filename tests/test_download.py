@@ -7,6 +7,7 @@ import re
 import shutil
 import threading
 from datetime import datetime
+from multiprocessing.pool import ThreadPool
 from pathlib import Path
 
 import pandas as pd
@@ -69,7 +70,7 @@ def _script_get(monkeypatch: pytest.MonkeyPatch, replies: list[_FakeResponse | E
     """Replace requests.get with one that gives each reply in turn (raising an exception), then repeats the last."""
     requested: list[str] = []
 
-    def _get(url: str, **_kwargs) -> _FakeResponse:
+    def _get(url: str, **_kwargs: object) -> _FakeResponse:
         requested.append(url)
         reply = replies[min(len(requested), len(replies)) - 1]
         if isinstance(reply, Exception):
@@ -85,7 +86,7 @@ def fake_get(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Replace requests.get with a recorder returning a 200 response; the list collects requested URLs."""
     requested: list[str] = []
 
-    def _get(url: str, **_kwargs) -> _FakeResponse:
+    def _get(url: str, **_kwargs: object) -> _FakeResponse:
         requested.append(url)
         return _FakeResponse()
 
@@ -242,7 +243,14 @@ def test_point_data_urlfilenames_mid_month_start() -> None:
     ],
 )
 def test_point_data_urlfilenames(
-    barra2_url, barra2_vars, latitude, longitude, start_datetime, end_datetime, fileout_prefix, expected
+    barra2_url: str,
+    barra2_vars: list[str],
+    latitude: float,
+    longitude: float,
+    start_datetime: datetime,
+    end_datetime: datetime,
+    fileout_prefix: str,
+    expected: list[tuple[str, str]],
 ) -> None:
     """Test with parametrization."""
     assert (
@@ -853,7 +861,7 @@ def test_resolve_variable_versions_reads_each_variables_version(monkeypatch: pyt
     """Each variable (and the automatic orog) gets the version its own file reports; aliases resolve to server names."""
     versions = {'uas': 'v20231001', 'ua50m': 'v20240516', 'orog': 'v20231001'}
 
-    def _get(url: str, **_kwargs) -> _FakeResponse:
+    def _get(url: str, **_kwargs: object) -> _FakeResponse:
         found = re.search(r'/([A-Za-z0-9]+)_AUS-11_ERA5', url)
         assert found
         return _FakeResponse(200, _das_text(versions[found.group(1)]).encode())
@@ -878,7 +886,7 @@ def test_resolve_variable_versions_asks_the_opendap_attributes(fake_get: list[st
 def test_resolve_variable_versions_falls_back_to_latest(failure: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """A variable whose version can't be read is recorded as latest."""
 
-    def _get(url: str, **_kwargs) -> _FakeResponse:
+    def _get(url: str, **_kwargs: object) -> _FakeResponse:
         if failure == 'error':
             raise requests.ConnectionError('offline')
         if failure == 'status':
@@ -1022,7 +1030,7 @@ def test_download_multithread_pool_size(
     sizes: list[int] = []
     real_pool = barra2_dl.download.ThreadPool
 
-    def recording_pool(size: int):
+    def recording_pool(size: int) -> ThreadPool:
         sizes.append(size)
         return real_pool(size)
 

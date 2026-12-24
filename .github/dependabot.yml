@@ -17,14 +17,30 @@ updates:
         patterns:
           - "*"
 
-  # uv, not pip: only the uv ecosystem updates uv.lock. Deliberately not grouped:
-  # grouped uv workspace updates have open upstream bugs (dependabot-core #15558, #15786).
-  # Limit is 10 because ungrouped updates arrive in one monthly burst.
+  # uv, not pip: only the uv ecosystem updates uv.lock. Minor and patch bumps share one PR;
+  # each major bump gets its own PR, so it can be reviewed and reverted alone.
+  # Grouped uv updates have open upstream bugs: check the grouped PR's pyproject.toml diff.
+  # dependabot-core #15558 can rewrite a similarly named line (pytest vs pytest-cov), and
+  # #15786 can rewrite unrelated pins in a workspace member's pyproject.toml.
   - package-ecosystem: uv
     directory: "/"
     schedule:
       interval: monthly
       time: "02:00"
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+    # Optional: delete or comment out this groups block to get one PR per update instead
+    # (then raise open-pull-requests-limit, e.g. to 10, as updates arrive in one monthly burst).
+    groups:
+      # Zensical is 0.x, where a minor release may break the docs build, so its updates
+      # get their own PR. Listed first: an update joins the first group that matches it.
+      zensical:
+        patterns:
+          - "zensical"
+      uv-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+        patterns:
+          - "*"
