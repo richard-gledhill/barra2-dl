@@ -4,7 +4,6 @@ import csv
 import logging
 import os
 import re
-import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from importlib.metadata import version
@@ -111,8 +110,6 @@ def merge_csvs_to_df(
             df_merged = pd.merge(df_merged, df_add, how='outer', on=index_for_join)
             df_merged = _merge_suffix_columns(df_merged)
             logger.info(f'Merged file: {file}')
-            sys.stdout.write(f'Merged file: {file}')
-            sys.stdout.write('\n')
 
     return df_merged
 
@@ -1097,7 +1094,6 @@ def _write_frame(path: Path, frame: pd.DataFrame, header: list[tuple[str, str]] 
             csv.writer(file, lineterminator=os.linesep).writerows([*header, []])
         frame.to_csv(file, index=False)
     logger.info(f'<{path.name}> written to <{path.parent}>')
-    sys.stdout.write(f'<{path.name}> written to <{path.parent}>\n')
     return path
 
 

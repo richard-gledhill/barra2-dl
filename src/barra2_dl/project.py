@@ -5,7 +5,6 @@ import json
 import logging
 import math
 import re
-import sys
 import threading
 import tomllib
 from collections.abc import Mapping
@@ -90,6 +89,14 @@ __all__ = [
 
 # region Constants and types
 SCHEMA_VERSION = 1
+
+# the level each outcome's message is logged at
+_STATUS_LOG_LEVELS = {
+    'ok': logging.INFO,
+    'cancelled': logging.INFO,
+    'partial': logging.WARNING,
+    'failed': logging.ERROR,
+}
 
 # the settings a site may override; cache, out and workers belong to the whole project
 _SITE_SETTINGS = ('domain', 'freq', 'preset', 'node_selection', 'format', 'download', 'start', 'end')
@@ -601,8 +608,7 @@ def _finish(
     )
     result.summary_path.write_text(json.dumps(site_result_to_dict(result), indent=2, default=str), encoding='utf-8')
     message = f'<{site.name}> {status}' + (f': {error}' if error else '')
-    logger.info(message)
-    sys.stdout.write(f'{message}\n')
+    logger.log(_STATUS_LOG_LEVELS[status], message)
     return result
 
 

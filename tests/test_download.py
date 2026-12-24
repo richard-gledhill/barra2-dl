@@ -1,6 +1,7 @@
 """This module contains the barra2.download test function(s)."""
 
 import io
+import logging
 import os
 import re
 import shutil
@@ -1331,15 +1332,16 @@ def test_download_file_missing_folder(fake_get: list[str], tmp_path: Path) -> No
 
 
 def test_download_file_empty_response_writes_nothing(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, tmp_path: Path
 ) -> None:
-    """A 200 with an empty body is a failure: reported, and nothing is written."""
+    """A 200 with an empty body is a failure: logged as an error, and nothing is written."""
     monkeypatch.setattr(barra2_dl.download.requests, 'get', lambda *_a, **_k: _FakeResponse(200, b''))
 
     barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert list(tmp_path.iterdir()) == []
-    assert 'The response was empty' in capsys.readouterr().out
+    errors = [record.getMessage() for record in caplog.records if record.levelno == logging.ERROR]
+    assert any('The response was empty' in message for message in errors)
 
 
 def test_download_file_write_interrupted_leaves_no_final_file(

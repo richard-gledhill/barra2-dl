@@ -104,7 +104,7 @@ There is no class-based orchestrator — callers (see `scripts/example_barra2_dl
    file), then fetches them via `download_serial` or `download_multithread`
    (thread pool sized `cpu_count() - 1`). Downloads are idempotent: an existing
    file on disk is skipped rather than re-fetched, so re-running a script resumes
-   rather than re-downloads. HTTP failures are logged/printed, not raised.
+   rather than re-downloads. HTTP failures are logged as errors and returned, not raised.
 
 3. **`merge.py`** — `merge_csvs_to_df` glob-reads all per-variable CSVs from a
    cache folder and outer-joins them on `BARRA2_INDEX` into one wide DataFrame,
@@ -152,8 +152,8 @@ build URLs → `download_multithread` into a cache dir → `merge_csvs_to_df` �
   `_list_months`) and generally excluded from a module's `__all__`; public API
   surface of each module is declared explicitly via `__all__`.
 - Logging: every module sets up `logger = logging.getLogger(__name__)` with a
-  `NullHandler`, but user-facing progress messages are also duplicated to
-  `sys.stdout.write` — match this dual pattern if adding output.
+  `NullHandler`. The library never writes to stdout or configures logging; interfaces
+  (the example scripts, the GUI) turn the messages on.
 - `scripts/cache/` and `scripts/output/` hold example run artifacts (git-ignored
   working directories used by the example script), not source.
 - Branches follow `<type>/<short-description>`, `<type>` being a Conventional Commits type

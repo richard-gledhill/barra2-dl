@@ -67,6 +67,7 @@ should treat them as untried.
   Slice 4 keeps this and adds a test that executes the shipped notebook with `nbclient`.
 - **Console output.** Prints appear under the cell that started the app. The dual log-and-print convention is unchanged;
   the owner revisits it at slice 4.
+  *Note, 2026-12-24 (issue #188): the library now logs only; the notebook turns on its messages under the cell.*
 - **Maintenance risk.** ipywidgets and JupyterLab were released in the last three months. ipyleaflet's last release,
   0.20.0, is dated 2025-06-13, over 12 months before this decision; the owner judged it maintained. The draw control the
   spike uses is part of it. If it is abandoned, the fallback is NiceGUI.

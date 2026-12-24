@@ -59,7 +59,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _say(text: str) -> None:
-    """Write a message to the log and to the console, as the library's modules do."""
+    """Write a message to the log and to the console."""
     logger.info(text)
     sys.stdout.write(text + '\n')
 

@@ -476,6 +476,22 @@ attempts), the missing months, the outputs, and for each node the requested and 
 connection error, server error or empty response; a 404 is not retried. `download_serial` and `download_multithread`
 return a `FileResult` per file, and take `progress(done, total, result)` and a `threading.Event` to cancel.
 
+## Progress messages and embedding
+
+The library only logs: it never writes to stdout or configures logging. Its messages go to the `barra2_dl` logger, so
+nothing shows until your script or app sets up logging. To see the progress messages, add:
+
+```python
+import logging
+import sys
+
+logging.basicConfig(stream=sys.stdout, format='%(message)s')
+logging.getLogger('barra2_dl').setLevel(logging.INFO)
+```
+
+Progress is logged at `INFO`; failed downloads and failed sites at `ERROR`. An app that follows a run shouldn't read the
+messages: use the `progress` callback and the returned results (`FileResult` for each file, `SiteResult` for each site).
+
 ## Timestamps: :00 and :30
 
 barra2-dl keeps every timestamp exactly as the server returned it, in the cache, the DataFrame, the csv and the

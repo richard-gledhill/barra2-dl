@@ -29,12 +29,18 @@
 # start the GUI with `--reset`.
 
 # %%
+import logging
+import sys
+
 from gui_app import build_app
 
 # %% [markdown]
 # The app keeps its files in this notebook's folder.
 
 # %%
+# show the library's progress messages under the cell
+logging.basicConfig(stream=sys.stdout, format='%(message)s')
+logging.getLogger('barra2_dl').setLevel(logging.INFO)
 app = build_app()
 
 # %% [markdown]

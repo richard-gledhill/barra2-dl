@@ -153,12 +153,18 @@ uv sync --group gui
 The following example shows how to download data for a single point:
 
 ```python
+import logging
+import sys
 from datetime import datetime
 from pathlib import Path
 
 import barra2_dl
 from barra2_dl.globals import BARRA2_INDEX, BARRA2_PRESET_DEFAULT, BARRA2_URL
 from barra2_dl.mapping import LatLonPoint
+
+# the library only logs; this shows its progress messages
+logging.basicConfig(stream=sys.stdout, format='%(message)s')
+logging.getLogger('barra2_dl').setLevel(logging.INFO)
 
 cache_dir = Path('cache')
 cache_dir.mkdir(exist_ok=True)  # the download folder must already exist
@@ -180,7 +186,10 @@ urlfilenames = barra2_dl.download.point_data_urlfilenames(
 )
 
 # 3. Download the csv files into the cache folder (files already there are skipped)
-barra2_dl.download.download_multithread(urlfilenames, cache_dir)
+results = barra2_dl.download.download_multithread(urlfilenames, cache_dir)
+for result in results:
+    if result.status == 'failed':  # failures are returned, not raised
+        print(result.filename, result.error)
 
 # 4. Merge the time series into one DataFrame; the node altitude is read separately
 df_merged = barra2_dl.merge.merge_csvs_to_df(

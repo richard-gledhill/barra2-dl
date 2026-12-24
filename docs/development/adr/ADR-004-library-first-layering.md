@@ -44,5 +44,6 @@ download, merge and output pipeline, which was the main defect of the fork the f
   the exit code from `SiteResult.status`.
 - Console output stays the dual pattern (log and print) for now; from a GUI worker thread it adds server-console noise,
   so the GUI relies on the progress callback, and the convention is revisited when the GUI skeleton is built.
+  *Note, 2026-12-24 (issue #188): the library now logs only; it no longer prints.*
 - An HTTP API remains a non-goal. If wanted, it wraps `run_site` in a job runner, and the toolkit ADR notes that NiceGUI
   runs on FastAPI and Streamlit cannot share a server.
