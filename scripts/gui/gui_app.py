@@ -537,7 +537,7 @@ def _cancel(app: GuiApp) -> None:
 
 
 def _note(text: str) -> None:
-    """Report progress to the log and to the console under the cell, as the library's modules do."""
+    """Report progress to the log and to the console under the cell."""
     logger.info(text)
     sys.stdout.write(text + '\n')
 

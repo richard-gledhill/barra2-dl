@@ -5,7 +5,6 @@ import csv
 import logging
 import os
 import re
-import sys
 import threading
 import time
 import warnings
@@ -459,9 +458,7 @@ def download_serial(
     results = _collect(
         map(partial(_fetch, folder_path=folder_path, cancel=cancel), urlfilenames), len(urlfilenames), progress
     )
-    logger.info(f'Download time <{time.time() - t0}>')
-    sys.stdout.write(f'Download time: <{time.time() - t0}>')
-    sys.stdout.write('\n')
+    logger.info(f'Download time: <{time.time() - t0}>')
     return results
 
 
@@ -514,9 +511,7 @@ def download_multithread(
     with ThreadPool(max(1, default_workers() if workers is None else workers)) as pool:
         fetch = partial(_fetch, folder_path=folder_path, cancel=cancel)
         results = _collect(pool.imap(fetch, urlfilenames), len(urlfilenames), progress)
-    logger.info(f'Download time <{time.time() - t0}>')
-    sys.stdout.write(f'Download time: <{time.time() - t0}>')
-    sys.stdout.write('\n')
+    logger.info(f'Download time: <{time.time() - t0}>')
     return results
 
 
@@ -781,7 +776,7 @@ def _download_file(
 
     An existing file is skipped. A timeout, connection error, server error (5xx) or empty response is retried after
     each of _RETRY_DELAYS seconds, so up to four attempts; any other status (404 included) is not retried. The final
-    failure is logged, printed and returned in the result, never raised. The response is written to <file_name>.part
+    failure is logged as an error and returned in the result, never raised. The response is written to <file_name>.part
     and renamed, so the final name only ever holds a complete response.
 
     Args:
@@ -805,7 +800,7 @@ def _download_file(
 
     # Check if the file already exists else download the url to the file
     if folder_file.exists():
-        _report(f'<{file_name}> already exists in the folder <{folder_path}>. File not downloaded.')
+        logger.info(f'<{file_name}> already exists in the folder <{folder_path}>. File not downloaded.')
         return FileResult(file_name, 'skipped')
 
     status_code: int | None = None
@@ -824,21 +819,15 @@ def _download_file(
                 part_file = folder / f'{file_name}.part'
                 part_file.write_bytes(response.content)
                 part_file.replace(folder_file)
-                _report(f'<{file_name}> downloaded to <{folder_path}>')
+                logger.info(f'<{file_name}> downloaded to <{folder_path}>')
                 return FileResult(file_name, 'downloaded', status_code, attempt)
             error = 'The response was empty.' if status_code == 200 else f'Status code: {status_code}'
             retry = status_code == 200 or status_code >= 500
         if not retry or attempt > len(_RETRY_DELAYS):
             break
         time.sleep(_RETRY_DELAYS[attempt - 1])
-    _report(f'<{file_name}> Failed to download. {error}')
+    logger.error(f'<{file_name}> Failed to download. {error}')
     return FileResult(file_name, 'failed', status_code, attempt, error)
-
-
-def _report(message: str) -> None:
-    """Log a progress message and write it to stdout, the dual pattern the modules share."""
-    logger.info(message)
-    sys.stdout.write(f'{message}\n')
 
 
 def _check_cache(urlfilenames: list[URLFilenamePair], folder_path: str | Path) -> None:
@@ -846,7 +835,6 @@ def _check_cache(urlfilenames: list[URLFilenamePair], folder_path: str | Path) -
     problems = cache_problems(urlfilenames, folder_path)
     for filename, problem in problems:
         logger.error(f'<{filename}> {problem}')
-        sys.stdout.write(f'<{filename}> {problem}\n')
     if problems:
         raise CacheMismatchError(problems, folder_path)
 

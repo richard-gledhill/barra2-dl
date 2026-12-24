@@ -9,6 +9,8 @@
 # The first step is to import the necessary python packages and modules from barra2_dl. Also from barra2_dl.globals we
 # import some pre-configured default variables to download.
 #%%
+import logging
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -20,6 +22,10 @@ from barra2_dl.globals import (
     BARRA2_URL,
 )
 from barra2_dl.mapping import LatLonPoint
+
+# show the library's progress messages; it only logs them
+logging.basicConfig(stream=sys.stdout, format='%(message)s')
+logging.getLogger('barra2_dl').setLevel(logging.INFO)
 
 #%%
 print('BARRA2_INDEX: ' + BARRA2_INDEX.__str__())

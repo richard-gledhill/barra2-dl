@@ -1,6 +1,7 @@
 """This module contains the barra2.project test function(s)."""
 
 import json
+import logging
 import os
 import threading
 from dataclasses import replace
@@ -955,6 +956,29 @@ def test_run_site_a_merge_error_fails_the_site(
     assert result.status == 'failed'
     assert result.error == 'ValueError: cannot merge'
     assert result.variable_versions == VERSIONS
+
+
+@pytest.mark.parametrize(
+    ('fail', 'status', 'level'),
+    [((), 'ok', logging.INFO), (('var=tas',), 'partial', logging.WARNING), (('thredds',), 'failed', logging.ERROR)],
+)
+def test_run_site_logs_its_outcome_at_the_level_of_its_status(
+    server: _Server,
+    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path,
+    fail: tuple[str, ...],
+    status: str,
+    level: int,
+) -> None:
+    """The final message is info for a complete site, a warning for a partial one and an error for a failed one."""
+    server.fail = fail
+    caplog.set_level(logging.INFO, logger='barra2_dl.project')
+
+    run_site(Site('mast', POINT), _settings(tmp_path))
+
+    final = [record for record in caplog.records if record.name == 'barra2_dl.project'][-1]
+    assert final.getMessage().startswith(f'<mast> {status}')
+    assert final.levelno == level
 
 
 def test_run_site_cancel_writes_only_the_summary(server: _Server, tmp_path: Path) -> None:

@@ -19,9 +19,11 @@ Only the owner changes either file.
   docstrings must run, because `--doctest-modules` collects them.
 - Use the [CONTEXT.md](../../CONTEXT.md) terms in code, docs and commits; add a term there when you introduce a
   domain concept.
-- Every module sets `logger = logging.getLogger(__name__)` with a `NullHandler`. User-facing progress is also
-  written to `sys.stdout.write`; match this dual pattern when adding output.
-- HTTP failures are logged and printed, not raised. Downloads are idempotent: an existing file is skipped.
+- Every module sets `logger = logging.getLogger(__name__)` with a `NullHandler`. The library reports only through
+  logging, return values and the progress callback: it never writes to stdout or configures logging. Interfaces (the
+  example scripts, the GUI) decide what the user sees.
+- HTTP failures are logged as errors and returned in the results, not raised. Downloads are idempotent: an existing
+  file is skipped.
 - Single quotes (enforced by `ruff format`), line length 120.
 - `download.py` uses Python 3.12 syntax (`type` aliases, `match`/`case`); don't downgrade it.
 

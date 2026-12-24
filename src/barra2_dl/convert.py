@@ -1,7 +1,6 @@
 """This module contains the barra2 convert function(s)."""
 
 import logging
-import sys
 from typing import overload
 
 import numpy as np
@@ -179,8 +178,7 @@ def convert_wind_components(
             df_processed = df_processed.join(df_processed_v)
             df_processed = df_processed.join(df_processed_phi_met)
 
-            sys.stdout.write(f'Converted: {columns[ua]}, {columns[va]}')
-            sys.stdout.write('\n')
+            logger.info(f'Converted: {columns[ua]}, {columns[va]}')
 
     # rename server names to their aliases, keeping the unit suffix, e.g. uas[unit="m s-1"] -> ua10m[unit="m s-1"]
     renames = {
