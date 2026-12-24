@@ -2,6 +2,7 @@
 
 import calendar
 import csv
+import difflib
 import logging
 import os
 import re
@@ -32,6 +33,7 @@ from barra2_dl.globals import (
     BARRA2_PRESETS,
     BARRA2_URL,
     BARRA2_VAR_ALIASES,
+    BARRA2_VAR_INFO,
     BARRA2_VARS,
     FileStatus,
 )
@@ -49,6 +51,7 @@ __all__ = [
     'default_workers',
     'download_multithread',
     'download_serial',
+    'list_variables',
     'nodes_data_urlfilenames',
     'point_data_urlfilenames',
     'preset_variables',
@@ -383,6 +386,54 @@ def preset_variables(
     return list(BARRA2_PRESETS[preset])
 
 
+def list_variables(domain: str | None = None, freq: str | None = None, search: str | None = None) -> pd.DataFrame:
+    """List the variables that can be downloaded, from the inventory shipped with barra2-dl.
+
+    The list is as it was when the installed version was built; no request is made to the server. With no arguments
+    it is the full list, including the fixed (fx) fields such as orog. Each argument only narrows it.
+    ua10m and va10m are not listed: they are aliases of uas and vas, which downloads accept too.
+
+    Args:
+        domain (str | None): BARRA2 domain, a key of BARRA2_DOMAINS. Default all domains.
+        freq (str | None): A frequency in BARRA2_FREQS, or 'fx' for the fixed fields. Default all of them.
+        search (str | None): Plain text to find in the variable name or long name, ignoring case. Default no filter.
+
+    Returns:
+        pd.DataFrame: A new frame with columns domain, freq, var, units, cell_methods and long_name. It has no rows
+            if nothing matches the search.
+
+    Raises:
+        ValueError: If the domain or freq is unknown, or the domain doesn't have the freq.
+
+    Examples:
+        >>> list_variables().columns.tolist()
+        ['domain', 'freq', 'var', 'units', 'cell_methods', 'long_name']
+        >>> list_variables('AUS-11', '1hr', search='GUST')['var'].tolist()
+        ['wsgsmax']
+    """
+    if domain is not None and domain not in BARRA2_DOMAINS:
+        raise ValueError(f'Unknown domain <{domain}>. Domains: {", ".join(BARRA2_DOMAINS)}.')
+    if freq is not None:
+        domains = list(BARRA2_DOMAINS) if domain is None else [domain]
+        freqs = [*dict.fromkeys(f for d in domains for f in BARRA2_FREQS[d]), BARRA2_FIXED_FREQ]
+        if freq not in freqs:
+            at_domain = '' if domain is None else f' at {domain}'
+            raise ValueError(f'Unknown freq <{freq}>{at_domain}. Frequencies: {", ".join(freqs)}.')
+
+    table = pd.DataFrame(
+        [{'domain': d, 'freq': f, 'var': var, **info} for (d, f, var), info in BARRA2_VAR_INFO.items()],
+        columns=['domain', 'freq', 'var', 'units', 'cell_methods', 'long_name'],
+    )
+    if domain is not None:
+        table = table[table['domain'] == domain]
+    if freq is not None:
+        table = table[table['freq'] == freq]
+    if search is not None:
+        found = [table[column].str.contains(search, case=False, regex=False) for column in ('var', 'long_name')]
+        table = table[found[0] | found[1]]
+    return table.reset_index(drop=True)
+
+
 def resolve_variable_versions(
     barra2_vars: list,
     domain: str = 'AUS-11',
@@ -631,8 +682,21 @@ def _check_variables(variables: list[str], domain: str, freq: str) -> None:
     at_hourly = [var for var in unknown if freq != '1hr' and var in BARRA2_VARS[(domain, '1hr')]]
     if at_hourly:
         message += f' Available at 1hr: {", ".join(at_hourly)}.'
+    # a variable that only needs another frequency isn't a typo, so no other name is suggested for it
+    message += _suggest_variables([var for var in unknown if var not in at_hourly], domain, freq)
+    message += f" See list_variables('{domain}', '{freq}')."
     logger.error(message)
     raise ValueError(message)
+
+
+def _suggest_variables(unknown: list[str], domain: str, freq: str) -> str:
+    """Return a sentence naming the close matches of each unknown variable, or '' if none has one."""
+    available = BARRA2_VARS[(domain, freq)]
+    names = [*available, *(alias for alias, var in BARRA2_VAR_ALIASES.items() if var in available)]
+    # five, not difflib's three: heights tie on similarity, and three would drop ua100m as a match for ua120m
+    matches = {var: difflib.get_close_matches(var, names, n=5) for var in unknown}
+    listing = '; '.join(f'{var} -> {", ".join(close)}' for var, close in matches.items() if close)
+    return f' Close matches: {listing}.' if listing else ''
 
 
 def _lookup_version(var: str, domain: str, freq: str, fixed: bool) -> str:

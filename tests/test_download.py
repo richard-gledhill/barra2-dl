@@ -26,6 +26,7 @@ from barra2_dl.globals import (
     BARRA2_PRESET_DEFAULT,
     BARRA2_PRESETS,
     BARRA2_URL,
+    BARRA2_VAR_INFO,
     BARRA2_VARS,
     BARRA2_WIND_VARS,
 )
@@ -427,6 +428,50 @@ def test_point_data_urlfilenames_unknown_variable() -> None:
     with pytest.raises(ValueError, match=re.escape('Not available at AUS-11 1hr: ua20m, notavar.')):
         barra2_dl.download.point_data_urlfilenames(
             BARRA2_URL, ['ua50m', 'ua20m', 'notavar'], -23.5, 133.4, '2023-01-01', '2023-01-31', 'demo'
+        )
+
+
+@pytest.mark.parametrize(
+    ('variables', 'domain', 'freq', 'message'),
+    [
+        (
+            ['ua120m'],
+            'AUS-11',
+            '1hr',
+            'Not available at AUS-11 1hr: ua120m. Close matches: ua120m -> ua10m, ua250m, ua200m, ua150m, ua100m. '
+            "See list_variables('AUS-11', '1hr').",
+        ),
+        (
+            ['notavar'],
+            'AUS-11',
+            '1hr',
+            "Not available at AUS-11 1hr: notavar. See list_variables('AUS-11', '1hr').",
+        ),
+        (
+            ['ps'],
+            'AUST-04',
+            '20min',
+            "Not available at AUST-04 20min: ps. Available at 1hr: ps. See list_variables('AUST-04', '20min').",
+        ),
+    ],
+)
+def test_point_data_urlfilenames_unknown_variable_suggests_names(
+    variables: list[str], domain: str, freq: str, message: str
+) -> None:
+    """The error suggests close names, leaves out what only needs 1hr, and points to list_variables."""
+    with pytest.raises(ValueError) as caught:
+        barra2_dl.download.point_data_urlfilenames(
+            BARRA2_URL, variables, -23.5, 133.4, '2023-01-01', '2023-01-31', 'demo', domain=domain, freq=freq
+        )
+
+    assert str(caught.value) == message
+
+
+def test_point_data_urlfilenames_unknown_variables_each_get_matches() -> None:
+    """Each unknown name gets its own close matches."""
+    with pytest.raises(ValueError, match=r'Close matches: ua120m -> [^;]*ua100m[^;]*; va120m -> [^;]*va100m'):
+        barra2_dl.download.point_data_urlfilenames(
+            BARRA2_URL, ['ua120m', 'va120m'], -23.5, 133.4, '2023-01-01', '2023-01-31', 'demo'
         )
 
 
@@ -846,6 +891,96 @@ def test_preset_variables_returns_a_copy() -> None:
     barra2_dl.download.preset_variables('wind').append('ps')
 
     assert 'ps' not in BARRA2_PRESETS['wind']
+
+
+# endregion
+
+
+# region list_variables
+LIST_COLUMNS = ['domain', 'freq', 'var', 'units', 'cell_methods', 'long_name']
+
+
+def _keys(table: pd.DataFrame) -> list[tuple[str, str, str]]:
+    """The (domain, freq, var) of each row, in order."""
+    return list(table[['domain', 'freq', 'var']].itertuples(index=False, name=None))
+
+
+def test_list_variables_full_list_equals_the_inventory() -> None:
+    """With no arguments every variable is listed, fixed fields included, in the shipped order."""
+    table = barra2_dl.download.list_variables()
+
+    assert list(table.columns) == LIST_COLUMNS
+    assert list(table.index) == list(range(len(BARRA2_VAR_INFO)))
+    assert _keys(table) == list(BARRA2_VAR_INFO)
+    info = table[['units', 'cell_methods', 'long_name']].to_dict('records')
+    assert info == list(BARRA2_VAR_INFO.values())
+
+
+@pytest.mark.parametrize(
+    ('domain', 'freq'),
+    [
+        ('AUS-11', None),
+        ('AUST-04', None),
+        (None, '1hr'),
+        (None, '20min'),
+        (None, BARRA2_FIXED_FREQ),
+        ('AUS-11', '1hr'),
+        ('AUST-04', '20min'),
+        ('AUS-11', BARRA2_FIXED_FREQ),
+    ],
+)
+def test_list_variables_filters(domain: str | None, freq: str | None) -> None:
+    """The domain and frequency each narrow the list, and the index starts again at 0."""
+    table = barra2_dl.download.list_variables(domain, freq)
+
+    expected = [key for key in BARRA2_VAR_INFO if domain in (None, key[0]) and freq in (None, key[1])]
+    assert expected
+    assert _keys(table) == expected
+    assert list(table.index) == list(range(len(expected)))
+
+
+@pytest.mark.parametrize(
+    ('search', 'var'),
+    [('wsgs', 'wsgsmax'), ('WSGS', 'wsgsmax'), ('of gust', 'wsgsmax'), ('oF GuSt', 'wsgsmax')],
+)
+def test_list_variables_search_name_and_description(search: str, var: str) -> None:
+    """The search matches the name or the long name, ignoring case."""
+    assert barra2_dl.download.list_variables('AUS-11', '1hr', search=search)['var'].tolist() == [var]
+
+
+@pytest.mark.parametrize('search', ['notavar', 'ua.0m', '['])
+def test_list_variables_search_is_plain_text_and_may_match_nothing(search: str) -> None:
+    """A search is not a regex; no match gives an empty frame that still has the columns."""
+    table = barra2_dl.download.list_variables('AUS-11', '1hr', search=search)
+
+    assert table.empty
+    assert list(table.columns) == LIST_COLUMNS
+
+
+@pytest.mark.parametrize(
+    ('domain', 'freq', 'message'),
+    [
+        ('AUS-22', None, 'Unknown domain <AUS-22>. Domains: AUS-11, AUST-04.'),
+        (None, '3hr', 'Unknown freq <3hr>. Frequencies: 1hr, 20min, fx.'),
+        ('AUS-11', '20min', 'Unknown freq <20min> at AUS-11. Frequencies: 1hr, fx.'),
+    ],
+)
+def test_list_variables_invalid_arguments(domain: str | None, freq: str | None, message: str) -> None:
+    """An unknown domain or frequency names the valid choices."""
+    with pytest.raises(ValueError, match=re.escape(message)):
+        barra2_dl.download.list_variables(domain, freq)
+
+
+def test_list_variables_returns_a_new_frame() -> None:
+    """Editing the result changes neither the inventory nor the next call."""
+    table = barra2_dl.download.list_variables()
+    key = _keys(table)[0]
+    units = BARRA2_VAR_INFO[key]['units']
+
+    table.loc[0, 'units'] = 'edited'
+
+    assert BARRA2_VAR_INFO[key]['units'] == units
+    assert barra2_dl.download.list_variables().loc[0, 'units'] == units
 
 
 # endregion

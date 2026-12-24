@@ -50,6 +50,22 @@ df = barra2_dl.convert.convert_units(df)  # optional: K to degC, Pa to hPa, prec
 - At `20min` use the `wind` preset: pressure and humidity are not published every 20 minutes, so `wind+density`
   raises an error rather than downloading part of it.
 
+### Finding variables
+
+To build your own list instead of using a preset, `list_variables` returns the variables that can be downloaded as a
+DataFrame with the columns `domain`, `freq`, `var`, `units`, `cell_methods` and `long_name`:
+
+```python
+barra2_dl.download.list_variables('AUST-04')  # one domain, all frequencies
+barra2_dl.download.list_variables('AUS-11', '1hr', search='gust')  # matches the name or description, ignoring case
+barra2_dl.download.list_variables(freq='fx')  # the fixed fields, such as orog
+
+barra2_dl.download.list_variables().to_csv('barra2_variables.csv', index=False)  # export the full list
+```
+
+`ua10m` and `va10m` are not listed: they are aliases of `uas` and `vas`. The list is as it was when your installed
+version of barra2-dl was built; the function doesn't ask the server.
+
 ## Output 1: the pandas DataFrame
 
 After step 3, `df` is a wide DataFrame with one row per time stamp. Columns carry their unit in the name, for example
