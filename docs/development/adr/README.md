@@ -1,7 +1,9 @@
 # Architecture decision records
 
-One file per decision, named `ADR-NNN-title.md`. Numbers are sequential: continue the existing sequence. ADRs are
-never deleted; a reversed decision gets a new ADR that supersedes the old one.
+One file per decision, named `ADR-NNN-title.md`. Numbers are sequential: continue the existing sequence. Copy
+[`ADR-000-template.md`](ADR-000-template.md) to start one; 000 is the template, not a record. ADRs are never deleted;
+a reversed decision gets a new ADR that supersedes the old one. The `.adr-dir` file at the repo root points ADR tools
+here.
 
 Each ADR records the context, the decision, the alternatives considered and why they lost, and the consequences.
 
