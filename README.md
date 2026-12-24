@@ -77,7 +77,8 @@ https://opus.nci.org.au/pages/viewpage.action?pageId=264241166
   height is named alike
 - Variable presets for wind energy assessment: `wind`, `wind+density` (the default: winds plus pressure,
   temperature and humidity for air density), `wind+stability`, `extremes`, `environment` and `site`
-- Variable names are checked against the BARRA2 inventory before anything is downloaded
+- Variable names are checked against the BARRA2 inventory before anything is downloaded, and
+  `download.list_variables` lists, searches and exports them
 - The node altitude (`orog`) comes with every point download; land fraction (`sftlf`) on request
 - Parallel, resumable download: files already in the cache folder are skipped
 - Merge the downloaded csv files into one DataFrame, and derive wind speed and direction from the u/v components
