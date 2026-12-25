@@ -386,30 +386,42 @@ def preset_variables(
     return list(BARRA2_PRESETS[preset])
 
 
-def list_variables(domain: str | None = None, freq: str | None = None, search: str | None = None) -> pd.DataFrame:
+def list_variables(
+    domain: str | None = None,
+    freq: str | None = None,
+    search: str | None = None,
+    preset: str | None = None,
+) -> pd.DataFrame:
     """List the variables that can be downloaded, from the inventory shipped with barra2-dl.
 
     The list is as it was when the installed version was built; no request is made to the server. With no arguments
     it is the full list, including the fixed (fx) fields such as orog. Each argument only narrows it.
     ua10m and va10m are not listed: they are aliases of uas and vas, which downloads accept too.
 
+    A preset is listed even where only some of its variables are available, as at AUST-04 20min. Use preset_variables
+    to check that the whole preset can be downloaded.
+
     Args:
         domain (str | None): BARRA2 domain, a key of BARRA2_DOMAINS. Default all domains.
         freq (str | None): A frequency in BARRA2_FREQS, or 'fx' for the fixed fields. Default all of them.
         search (str | None): Plain text to find in the variable name or long name, ignoring case. Default no filter.
+        preset (str | None): A key of BARRA2_PRESETS, to list only its variables. The variable of 'site' is a fixed
+            field, listed under the freq 'fx'. Default no filter.
 
     Returns:
         pd.DataFrame: A new frame with columns domain, freq, var, units, cell_methods and long_name. It has no rows
-            if nothing matches the search.
+            if nothing matches.
 
     Raises:
-        ValueError: If the domain or freq is unknown, or the domain doesn't have the freq.
+        ValueError: If the domain, freq or preset is unknown, or the domain doesn't have the freq.
 
     Examples:
         >>> list_variables().columns.tolist()
         ['domain', 'freq', 'var', 'units', 'cell_methods', 'long_name']
         >>> list_variables('AUS-11', '1hr', search='GUST')['var'].tolist()
         ['wsgsmax']
+        >>> list_variables('AUS-11', '1hr', preset='extremes')['var'].tolist()
+        ['sfcWindmax', 'wsgsmax']
     """
     if domain is not None and domain not in BARRA2_DOMAINS:
         raise ValueError(f'Unknown domain <{domain}>. Domains: {", ".join(BARRA2_DOMAINS)}.')
@@ -419,6 +431,8 @@ def list_variables(domain: str | None = None, freq: str | None = None, search: s
         if freq not in freqs:
             at_domain = '' if domain is None else f' at {domain}'
             raise ValueError(f'Unknown freq <{freq}>{at_domain}. Frequencies: {", ".join(freqs)}.')
+    if preset is not None and preset not in BARRA2_PRESETS:
+        raise ValueError(f'Unknown preset <{preset}>. Presets: {", ".join(BARRA2_PRESETS)}.')
 
     table = pd.DataFrame(
         [{'domain': d, 'freq': f, 'var': var, **info} for (d, f, var), info in BARRA2_VAR_INFO.items()],
@@ -431,6 +445,8 @@ def list_variables(domain: str | None = None, freq: str | None = None, search: s
     if search is not None:
         found = [table[column].str.contains(search, case=False, regex=False) for column in ('var', 'long_name')]
         table = table[found[0] | found[1]]
+    if preset is not None:
+        table = table[table['var'].isin(BARRA2_PRESETS[preset])]
     return table.reset_index(drop=True)
 
 
