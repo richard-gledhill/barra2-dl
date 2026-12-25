@@ -2,7 +2,7 @@
 
 A project file is TOML with one `[settings]` table and one `[[site]]` table for each site. `load_project` reads it,
 checks everything at once, and raises one `ProjectError` that lists every problem with its site and key, before any
-request. The [how-to-use page](how-to-use.md#project-file) shows how to run one; this page lists every key.
+request. The [how-to-use page](how-to-use.md#project-toml-file) shows how to run one; this page lists every key.
 
 **Unknown keys are errors.** An unknown table, setting or site key is reported with the keys that are known, so a typo
 is never silently ignored:
@@ -14,6 +14,9 @@ Invalid project:
 
 The notebook GUI saves each run as `last_session.json`, the same tables written as JSON with one extra key, `active`
 (the name of the site being worked on). The [GUI guide](gui.md) covers what the notebook does with a project file.
+
+The variables come from a `preset`; a project cannot list its own. For that, call the
+[steps in Python](how-to-use.md#step-by-step-in-python).
 
 ## Settings keys
 

@@ -3,7 +3,7 @@
 ## Public API and versioning
 
 The public API is every name in the `__all__` of `convert`, `download`, `globals`, `mapping`, `merge` and `project`;
-`project` is the entry point for an app that wants whole runs. Names starting with `_` and everything in `scripts/`
+`project` is the entry point for whole runs: start there, and use the others for single steps. Names starting with `_` and everything in `scripts/`
 (the notebook GUI included) are not covered. The [project-file format](project-file.md) that `load_project` reads and
 the run summary that `site_result_to_dict` returns are covered too; the run summary carries a `schema_version`, the
 project file has none.

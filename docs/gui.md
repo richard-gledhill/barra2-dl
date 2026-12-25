@@ -1,9 +1,8 @@
 # The notebook GUI
 
 The GUI is a Jupyter notebook. A form on the left and a map on the right let you place masts,
-draw an area, see the
-BARRA2 grid nodes, run the downloads and read a summary of each run, without writing code. It runs the same engine as
-a [project file](project-file.md).
+draw an area, see the BARRA2 grid nodes, run the downloads and read a summary of each run, without writing code. It runs
+the same engine as a [project file](project-file.md).
 
 ![The barra2-dl notebook GUI in JupyterLab: the form on the left and the map of BARRA2 grid nodes on the right](img/gui-notebook.webp)
 
