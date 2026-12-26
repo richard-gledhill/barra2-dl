@@ -9,7 +9,7 @@ is never silently ignored:
 
 ```text
 Invalid project:
-  settings, workes: Unknown setting. Known: domain, freq, preset, node_selection, format, download, start, end, cache, out, workers.
+  settings, workes: Unknown setting. Known: domain, freq, preset, node_selection, format, download, start, end, cache, out, workers, timeout, retries.
 ```
 
 The notebook GUI saves each run as `last_session.json`, the same tables written as JSON with one extra key, `active`
@@ -35,8 +35,11 @@ The `[settings]` table holds what a run does. `start` and `end` are required; ev
 | `cache` | text | `"cache"` | Folder for downloaded files, relative to the project file |
 | `out` | text | `"output"` | Folder for outputs and run summaries, relative to the project file |
 | `workers` | whole number | CPUs less one | Parallel downloads, at least 1. The default is worked out on the machine that runs the project |
+| `timeout` | number | `20` | Seconds to wait for the server on each request, above 0 |
+| `retries` | whole number | `3` | Times to retry a file after a timeout, connection error, server error or empty response, at least 0. The wait doubles from 1 second, up to 60 |
 
-The GUI form defaults `format` to `"netcdf"` and `out` to `out`, and has no `download` box. Its **Parallel downloads** box is `workers`.
+The GUI form defaults `format` to `"netcdf"` and `out` to `out`, and has no `download` box. Its **Parallel downloads** box is `workers`. It has
+no box for `timeout` and `retries`, but keeps those of an imported project.
 
 ## Site keys
 
@@ -64,7 +67,7 @@ A point site may also give `nodes`.
 | `start` | date | Overrides the setting for this site only |
 | `end` | date | Overrides the setting for this site only |
 
-`cache`, `out` and `workers` belong to the whole project: a site cannot override them.
+`cache`, `out`, `workers`, `timeout` and `retries` belong to the whole project: a site cannot override them.
 
 ### Nodes
 
