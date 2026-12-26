@@ -14,26 +14,8 @@ the [home page](index.md#installation).
 
 ## Notebook GUI
 
-The GUI is a Jupyter notebook with a form and a map. It is not part of the installed package: run it from a clone of the
-repository, with [uv](https://docs.astral.sh/uv/):
-
-```bash
-git clone https://github.com/richard-gledhill/barra2-dl.git
-cd barra2-dl
-uv run --group gui python scripts/gui/launch.py
-```
-
-The last line copies the notebook into `./barra2-dl-gui` (or a folder you name after it), never overwriting your
-copy, and opens JupyterLab on it. Run all the cells, then:
-
-1. Drag the mast to your site, or type its latitude and longitude. Draw a polygon to add an area.
-2. Set the dates, domain, preset and output.
-3. **Find nodes** shows the grid nodes; click one to choose it. The violet rings mark what a run will download.
-4. **Run all sites** downloads, merges and writes the output, with a summary under the buttons.
-
-Each run saves your settings to `last_session.json`; **Load last session** brings them back. The form, the map, the
-nodes, the summary and importing a project or polygon are described in the [GUI guide](gui.md), and the keys the GUI
-shares with a project file in the [project-file reference](project-file.md).
+The GUI is a Jupyter notebook with a form and a map: place your masts or draw an area, choose the nodes, and run. It is
+not part of the installed package. The [GUI guide](gui.md) covers installing, starting and using it.
 
 ## Project toml file
 
@@ -41,7 +23,8 @@ A project file lists your sites and the settings they share, so one short script
 the run later. It can also be imported into the notebook GUI.
 
 It is a TOML file with a `[settings]` table and one `[[site]]` table for each mast, point or area. Only `start`, `end` and
-the sites are required (a longer example is `scripts/example_project.toml`):
+the sites are required (a longer example is
+[`scripts/example_project.toml`](https://github.com/open-renewables/barra2-dl/blob/main/scripts/example_project.toml)):
 
 ```toml
 [settings]
@@ -63,12 +46,6 @@ lat = -23.55
 lon = 133.40
 
 [[site]]
-name = "wind-farm-site"
-polygon = "example_boundary.geojson"   # a GeoJSON or KML outline, WGS 84; relative to this file
-node_mean = true               # optional: also write the area-weighted mean of the nodes it overlaps
-format = "netcdf"              # a boundary is a grid: netCDF only
-
-[[site]]
 name = "farm-area"
 north = -23.40
 south = -23.70
@@ -83,7 +60,7 @@ can give `polygon` and `node_mean` instead of a point (see [Site boundary](#site
 to the whole project. Unknown keys are errors, so a typo isn't silently ignored. Every key is listed in the
 [project-file reference](project-file.md).
 
-Run it from Python:
+Save it as `project.toml` and run it from Python:
 
 ```python
 import logging
@@ -131,7 +108,7 @@ return a `FileResult` per file, and take `progress(done, total, result)` and a `
 Steps 1 to 3 below are the same for the DataFrame and csv outputs. For netCDF there is a parallel route that downloads
 netCDF4 files and merges them straight into an xarray Dataset, with no DataFrame ([Output 3](#output-3-netcdf)).
 Complete, runnable versions of the whole pipeline are in
-[`scripts/`](https://github.com/richard-gledhill/barra2-dl/tree/main/scripts):
+[`scripts/`](https://github.com/open-renewables/barra2-dl/tree/main/scripts):
 
 | Output | Script | Notebook |
 |---|---|---|
@@ -244,7 +221,8 @@ urlfilenames = barra2_dl.download.point_data_urlfilenames(
     BARRA2_URL, variables, point.lat, point.lon, datetime(2023, 1, 1), datetime(2023, 3, 31),
     fileout_prefix='Demo', fileout_type='netcdf4', domain='AUS-11', freq='1hr',
 )
-barra2_dl.download.download_multithread(urlfilenames, cache_dir)
+results = barra2_dl.download.download_multithread(urlfilenames, cache_dir)
+print([result.filename for result in results if result.status == 'failed'])  # if any are listed, run it again
 
 # which dataset version 'latest' was, per variable (a few small requests)
 versions = barra2_dl.download.resolve_variable_versions(variables, domain='AUS-11', freq='1hr')
@@ -306,7 +284,8 @@ urlfilenames = barra2_dl.download.point_data_urlfilenames(
     BARRA2_URL, variables, point.lat, point.lon, datetime(2023, 1, 1), datetime(2023, 3, 31),
     fileout_prefix='Demo', domain='AUS-11', freq='1hr', node_selection='average4',
 )
-barra2_dl.download.download_multithread(urlfilenames, cache_dir)
+results = barra2_dl.download.download_multithread(urlfilenames, cache_dir)
+print([result.filename for result in results if result.status == 'failed'])  # if any are listed, run it again
 
 ds = barra2_dl.merge.merge_netcdf_to_dataset(
     str(cache_dir), 'Demo_AUS-11_1hr_*.nc', domain='AUS-11', freq='1hr', requested=point,
@@ -347,7 +326,9 @@ weighted mean. Comparing the node series shows which node best represents the po
 [metadata header](#csv-metadata-header):
 
 ```python
-paths = barra2_dl.merge.write_csv(ds, 'output', 'Demo')
+output_dir = Path('output')
+output_dir.mkdir(exist_ok=True)  # the output folder must already exist
+paths = barra2_dl.merge.write_csv(ds, output_dir, 'Demo')
 # Demo_AUS-11_1hr_average4_20230101_20230331.csv, Demo_AUS-11_1hr_node1_20230101_20230331.csv, ...
 ```
 
@@ -383,8 +364,8 @@ nodes = [[-23.54, 133.36], [-23.54, 133.47]]
 node_mean = true             # optional: also write the inverse-distance mean of these nodes
 ```
 
-A site with `nodes` is a `nodes` download automatically (like a box, which is an area), and takes at most 9 nodes within
-1.5 grid spacings of the site. The output has the layout of the four-node average: one csv per node, in the order you gave
+The rules for `nodes`, such as how many and how far away, are in the [project-file reference](project-file.md#nodes). The
+output has the layout of the four-node average: one csv per node, in the order you gave
 them (`<name>_<domain>_<freq>_node1_<dates>.csv`, ...), and the mean (`..._nodes_...`) only with `node_mean`; as netCDF,
 one file with a `node` dimension. To compare nodes for a mast, correlate each node and the mean against the mast and pick
 by out-of-sample correlation and error. From Python use `download.nodes_data_urlfilenames` and
@@ -399,7 +380,8 @@ box = LatLonBBox(north=-23.4, south=-23.7, east=133.5, west=133.2)
 urlfilenames = barra2_dl.download.area_data_urlfilenames(
     box, variables, datetime(2023, 1, 1), datetime(2023, 3, 31), fileout_prefix='Farm', domain='AUS-11', freq='1hr'
 )
-barra2_dl.download.download_multithread(urlfilenames, cache_dir)
+results = barra2_dl.download.download_multithread(urlfilenames, cache_dir)
+print([result.filename for result in results if result.status == 'failed'])  # if any are listed, run it again
 
 ds = barra2_dl.merge.merge_netcdf_to_dataset(
     str(cache_dir), 'Farm_AUS-11_1hr_*.nc', domain='AUS-11', freq='1hr', node_selection='area',
@@ -451,11 +433,9 @@ nodes weighted by overlap area times the cosine of the latitude, by the hybrid m
 speeds, direction comes from the mean components, so mean speed is not `hypot(ua, va)`). A mean smooths the series, so use the node
 series, not the mean, for extremes and gusts.
 
-**What a file may hold.** One polygon, with a `Polygon`, a `Feature` or a one-feature `FeatureCollection` in GeoJSON (longitude
-then latitude), or one `Polygon` placemark in KML. Several polygons, KMZ, shapefiles, a CRS other than WGS 84, outlines that cross
-themselves or the antimeridian, and outlines over 5,000 vertices are refused with a message saying what to change. A boundary
-whose bounding box covers more than 2,500 grid nodes is refused too (a 1 GW farm needs about 10 to 150). The files downloaded are
-those of an area download for the bounding box widened by 1% of the grid spacing, so two outlines with the same box share a cache.
+**What a file may hold**, and the limits on its size, are in the [project-file reference](project-file.md#polygon). The files
+downloaded are those of an area download for the bounding box widened by 1% of the grid spacing, so two outlines with the
+same box share a cache.
 
 ## Re-running and the cache
 
@@ -516,7 +496,11 @@ holds that node's position, distance and altitude.
 the first `Header lines` lines (the count includes the blank line):
 
 ```python
-frame, header = barra2_dl.merge.read_csv('output/Demo_AUS-11_1hr_nearest_20230101_20230331.csv')
+path = 'Demo_AUS-11_1hr_nearest_converted_20230101_20230331.csv'  # written in Output 2
+frame, header = barra2_dl.merge.read_csv(path)
+
+import pandas as pd
+
 frame = pd.read_csv(path, skiprows=int(header['Header lines']))  # the same frame, without barra2-dl
 ```
 

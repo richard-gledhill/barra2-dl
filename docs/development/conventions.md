@@ -8,7 +8,8 @@ Only the owner changes either file.
 
 **Design**
 - The package is a thin, functional pipeline of independent modules (`download` → `merge` → `convert`, with
-  `mapping` for geo helpers), tied together only by `__init__.py`. Don't add a class-based orchestrator.
+  `mapping` for geo helpers). `project.py` runs them for a whole site, as functions. Don't add a class-based
+  orchestrator.
 - Before adding a module, apply the deletion test: if removing it would just move one line into its callers,
   don't add it.
 - Add a seam (a `Protocol` or swappable adapter) only where something actually varies. One implementation is not a seam.
@@ -25,7 +26,7 @@ Only the owner changes either file.
 - HTTP failures are logged as errors and returned in the results, not raised. Downloads are idempotent: an existing
   file is skipped.
 - Single quotes (enforced by `ruff format`), line length 120.
-- `download.py` uses Python 3.12 syntax (`type` aliases, `match`/`case`); don't downgrade it.
+- `globals.py` and `download.py` use Python 3.12 syntax (`type` aliases); don't downgrade it.
 
 **Module layout**
 - Order a module like this, omitting what it doesn't have:

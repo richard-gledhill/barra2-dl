@@ -92,15 +92,23 @@ node_mean = true   # also write the inverse-distance weighted mean of the two
   a boundary file still existing).
 
 A polygon site is an area download of every node whose cell the outline overlaps; its output is netCDF, so `format`
-must be `"netcdf"`. A boundary whose bounding box covers more than 2,500 grid nodes is refused. A polygon site cannot
-have a point, box or `nodes`, and cannot override `node_selection`. The outline has one ring with optional holes, in WGS 84.
+must be `"netcdf"`. A polygon site cannot have a point, box or `nodes`, and cannot override `node_selection`.
 `node_mean = true` adds the mean of the nodes it uses, weighted by cell overlap.
+
+The file holds one polygon, which may have holes, in WGS 84: a `Polygon`, a `Feature` or a one-feature `FeatureCollection`
+in GeoJSON (longitude then latitude), or one `Polygon` placemark in KML. These are refused, with a message saying what to
+change:
+
+- several polygons, KMZ, shapefiles, or a CRS other than WGS 84;
+- an outline that crosses itself or the antimeridian, or has over 5,000 vertices;
+- a boundary whose bounding box covers more than 2,500 grid nodes (a 1 GW farm needs about 10 to 150).
 
 ```toml
 [[site]]
 name = "farm-boundary"
 polygon = "farm.geojson"
 node_mean = true
+format = "netcdf"
 ```
 
 ## Example

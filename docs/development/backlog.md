@@ -1,7 +1,7 @@
 # Backlog
 
 Deferred work and known bugs, not yet scheduled. Work that has a
-[GitHub issue](https://github.com/richard-gledhill/barra2-dl/issues) is tracked there, not here: when an item gets an
+[GitHub issue](https://github.com/open-renewables/barra2-dl/issues) is tracked there, not here: when an item gets an
 issue, keep the detail in the issue and remove it from this file. Pick an item up by following the flow in
 [README.md](README.md); remove it here when it ships. Known bugs are pinned by strict `xfail` tests, which will
 fail loudly once the bug is fixed, so remove the `xfail` in the same change.
@@ -50,7 +50,7 @@ The detail is in the [roadmap](requirements/wind-engineering-roadmap-prd.md).
 - Data-quality and summary report
   ([section 3](requirements/wind-engineering-roadmap-prd.md#3-opportunities-ranked), item 9).
 
-The command-line tool is now [issue #191](https://github.com/richard-gledhill/barra2-dl/issues/191).
+The command-line tool is now [issue #191](https://github.com/open-renewables/barra2-dl/issues/191).
 
 ## Tooling and process (from the scratch-cookiecutter-uv template review)
 
