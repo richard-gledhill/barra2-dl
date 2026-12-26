@@ -71,7 +71,8 @@ What the point of this method?
    The `Branch naming` workflow checks this on every pull request (Dependabot branches are exempt)
 3. Then create a pull request to `main` branch
 4. We use `git tag`s and GitHub releases to make releases, so we can track what has changed
-   since the latest release. Publishing a release also deploys the documentation site and publishes the package to PyPI
+   since the latest release. Publishing a release also deploys the documentation site and, from 0.9.0,
+   publishes the package to PyPI
 
 So, this way we achieve an easy and scalable development process
 which frees us from merging hell and long-living branches.
@@ -103,7 +104,8 @@ Or just run `make check`, `make test` and `make docs-test`, which run all of the
 2. Publish a GitHub release tagged `vX.Y.Z`, matching that version. List any breaking changes first in its notes
 
 Publishing the release runs `.github/workflows/on-release-main.yml`, which deploys the documentation and publishes the
-package to PyPI. A manual run of that workflow redeploys the documentation only.
+package to PyPI. The PyPI step is skipped until the repository variable `PUBLISH_TO_PYPI` is `true`; the first PyPI
+version will be 0.9.0. A manual run of that workflow redeploys the documentation only.
 
 ### One-time setup (repository owner)
 
@@ -113,6 +115,7 @@ the first release:
 - On PyPI, add a pending trusted publisher: project `barra2-dl`, owner `open-renewables`, repository `barra2-dl`,
   workflow `on-release-main.yml`, environment `pypi`
 - On GitHub, create the environment `pypi`, restricted to `v*` tags, optionally with a required reviewer
+- On GitHub, set the repository variable `PUBLISH_TO_PYPI` to `true` just before publishing 0.9.0
 
 ## Other help
 

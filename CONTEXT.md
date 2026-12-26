@@ -36,8 +36,8 @@ _Avoid_: Column (that is the same data after download and merge)
 **Inventory** (`BARRA2_VARS`):
 The variables BARRA2 publishes for each domain and frequency, with their units and cell methods
 (`BARRA2_VAR_INFO`). Checked in as `barra2_dl/data/barra2_variables.csv` and rebuilt with
-`scripts/build_barra2_inventory.py`. `download.list_variables` lists and searches it. A variable name not in it is
-rejected before download.
+`scripts/build_barra2_inventory.py`. `download.list_variables` lists and searches it, and `download.inventory_changes`
+compares it with the server. A variable name not in it is rejected before download.
 
 **Fixed field**:
 A time-invariant variable in the `fx` folder, such as `orog` (model surface altitude) or `sftlf` (land fraction).

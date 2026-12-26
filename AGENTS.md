@@ -75,24 +75,26 @@ Notes on test config (`pyproject.toml` `[tool.pytest.ini_options]`):
 - Coverage is configured in `[tool.coverage.*]` and reported by `make test` (`--cov`), which fails below 95%
   (`fail_under`). It is not in `addopts`, so a bare `pytest` run does not collect it.
 - Tests that hit the real THREDDS server are skipped unless `BARRA2_LIVE=1`; everything else runs offline with
-  `requests.get` faked.
+  `requests.Session.get` faked.
 - `pytest-randomly` *is* active — it's an autoloading pytest plugin, so test order is randomized every run even without an explicit `addopts` entry (seed is printed at the top of each run).
 
 CI (`.github/workflows/main.yml`) runs `quality` (pre-commit incl.
 ruff, mypy, deptry, lockfile/pip checks), `tests-and-type-check` (`make test` + mypy,
 matrixed over Python 3.12–3.14; a docs-only PR runs `quick-tests`, `make test` once, instead),
 and `check-docs` (`make docs-test`). `ci-ok` aggregates them and is the only required check.
+`.github/workflows/check-inventory.yml` compares the variable list with the server monthly; it is not part of `ci-ok`.
 `.github/workflows/on-release-main.yml` checks that the release tag matches the `pyproject.toml`
 version, regenerates the changelog and deploys the Zensical site to GitHub Pages
 on a published GitHub release (requires Pages enabled via Settings → Pages →
-Source: GitHub Actions). On a release (not a manual run) it also builds the package and publishes it to PyPI by
+Source: GitHub Actions). On a release (not a manual run) it also builds the package and, once the repository variable
+`PUBLISH_TO_PYPI` is `true` (from 0.9.0), publishes it to PyPI by
 Trusted Publishing; see "Releasing" in `CONTRIBUTING.md`.
 
 ## Architecture
 
 The package (`src/barra2_dl/`) is a thin, functional pipeline of independent modules
 with no class-based orchestrator. Whole runs go through the engine in `project.py`, which the README example, the
-GUI and any other interface use (ADR-004); the example scripts chain the other modules by hand:
+command line, the GUI and any other interface use (ADR-004); the example scripts chain the other modules by hand:
 
 1. **`globals.py`** — static configuration: the BARRA2 point URL template
    (`BARRA2_URL`, with private fixed-field and bounding-box variants) with `.format()` placeholders
@@ -108,7 +110,8 @@ GUI and any other interface use (ADR-004); the example scripts chain the other m
    month (BARRA2 stores each variable/month combination as a separate remote
    file), then fetches them via `download_serial` or `download_multithread`
    (thread pool sized by `default_workers`, one fewer than the CPUs, or `workers=`). `list_variables` lists and
-   searches the inventory. Requests are retried. Downloads are idempotent: an existing
+   searches the inventory, and `inventory_changes` compares it with the server. Each worker thread has its own
+   `requests.Session`; requests are retried (`timeout=`, `retries=`). Downloads are idempotent: an existing
    file on disk is skipped rather than re-fetched, so re-running a script resumes
    rather than re-downloads. HTTP failures are logged as errors and returned, not raised.
 
@@ -134,7 +137,11 @@ GUI and any other interface use (ADR-004); the example scripts chain the other m
 
 6. **`project.py`** — the engine. `load_project` / `project_from_dict` turn a TOML project or a form's data into
    validated `Settings` and `Site`s; `plan_site` lists a run's files without a request; `run_site` downloads, merges and
-   writes one site's output and run summary, and returns a `SiteResult` instead of raising. It downloads presets only.
+   writes one site's output and run summary, and returns a `SiteResult` instead of raising; `fetch_site` does the same
+   without writing, and returns the Dataset in a `SiteData`. It downloads presets only.
+
+7. **`cli.py`** — the `barra2-dl` command (`run`, `point`): `argparse` over the engine. It is an interface, so it may print
+   and imports only `__all__` names and `globals` constants.
 
 The notebook GUI is outside the package, in `scripts/gui/` (ADR-006), and needs the `gui` dependency group (ipywidgets,
 ipyleaflet, JupyterLab). `launch.py` copies the notebook, starts JupyterLab and imports no toolkit; `gui_app.py` is

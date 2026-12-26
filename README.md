@@ -12,7 +12,7 @@ A tool for downloading BARRA version 2 (BARRA2) atmospheric reanalysis data.
 
 barra2-dl is a Python package that downloads data from BARRA2, the Australian Bureau of Meteorology's higher
 resolution regional atmospheric reanalysis. It is primarily designed to support wind resource and energy assessment. It
-downloads one or many sites from a notebook GUI, a project file or your own Python code, and writes csv or netCDF
+downloads one or many sites from a notebook GUI, the command line or your own Python code, and writes csv or netCDF
 files ready for analysis. It can download other BARRA2 variables too.
 
 > BARRA2 provides the Bureau's higher resolution regional atmospheric reanalysis
@@ -60,8 +60,8 @@ https://opus.nci.org.au/pages/viewpage.action?pageId=264241166
 
 - **Data:** AUS-11 (BARRA-R2, about 11 km) at `1hr`, and AUST-04 (BARRA-C2, about 4 km) at `1hr` and `20min`. Wind at
   10, 50, 100, 150, 200, 250 and 1500 m, and every other variable BARRA2 publishes at those frequencies
-- **Three ways to run it:** a notebook GUI with a map, a project file listing your sites, or Python functions for each
-  step
+- **Four ways to run it:** a notebook GUI with a map, a project file listing your sites, a `barra2-dl` command, or Python
+  functions for each step
 - **Presets:** `wind`, `wind+density` (the default: winds plus pressure, temperature and humidity for air density),
   `wind+stability`, `extremes`, `environment` and `site`. `download.list_variables` lists, searches and exports the
   variables, and a mistyped name is refused with close matches before anything is downloaded
@@ -72,7 +72,8 @@ https://opus.nci.org.au/pages/viewpage.action?pageId=264241166
 - **Downloads that resume:** files run in parallel and are retried, files already in the cache are skipped, and a cached
   file that belongs to another location stops the run
 - **A run summary** for each site, listing every file and any missing months
-- **For use in other software:** typed, reports by logging only, with progress and cancel callbacks and a
+- **For use in other software:** typed, reports by logging only, returns a site's data in memory or writes files, with
+  JSON output from the command line, progress and cancel callbacks and a
   [declared public API](https://open-renewables.github.io/barra2-dl/modules/)
 
 ## Installation
@@ -104,8 +105,8 @@ pip install git+https://github.com/open-renewables/barra2-dl.git
 ### Notebook GUI
 
 To select sites on a map instead of writing code for downloading data, run the notebook GUI. It is not part of the
-installed package: it runs from a clone of the repository with [uv](https://docs.astral.sh/uv/), and adds JupyterLab,
-about 140 MB:
+installed package: it runs from a clone of the repository, so you need [Git](https://git-scm.com/) and
+[uv](https://docs.astral.sh/uv/). It adds JupyterLab, about 140 MB:
 
 ```bash
 git clone https://github.com/open-renewables/barra2-dl.git
@@ -153,7 +154,13 @@ lon = 133.40
 node_selection = "average4"   # the four nodes around the site, averaged
 ```
 
-Then run every site:
+Then run every site from a terminal:
+
+```bash
+barra2-dl run project.toml
+```
+
+or from Python:
 
 ```python
 import logging
@@ -170,6 +177,14 @@ for site in project.sites:
 
 The results go in `output/` and the downloaded files in `cache/`, both beside the project file. Run it again to carry on
 after an interruption: files already downloaded are skipped.
+
+For a single point you don't need a project file:
+
+```bash
+barra2-dl point --lat -23.55 --lon 133.40 --start 2023-01-01 --end 2023-03-31 --name mast-north
+```
+
+The [command-line guide](https://open-renewables.github.io/barra2-dl/how-to-use/#command-line) covers its options.
 
 A project downloads a preset. To choose your own variables, or work with the data in pandas or xarray, call the steps
 yourself: see the [how-to guide](https://open-renewables.github.io/barra2-dl/how-to-use/#step-by-step-in-python).

@@ -14,6 +14,8 @@ end = "2023-01-31"
 cache = "cache"
 out = "output"
 # workers = 4             # parallel downloads; the default is one fewer than the CPUs of the machine
+# timeout = 20            # seconds to wait for the server on each request
+# retries = 3             # retries of a file after a server or connection fault
 
 [[site]]
 name = "mast-north"        # becomes the filename prefix: letters, digits, dot, underscore, hyphen

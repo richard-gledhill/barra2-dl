@@ -96,9 +96,12 @@ jobs:
           if-no-files-found: error
 
   # Trusted Publishing: PyPI accepts the job's OIDC token, so there is no secret. Nothing from the repository runs here.
-  # It runs only in the open-renewables organisation, the owner that the PyPI publisher names, so never from a fork.
+  # It runs only in the open-renewables organisation, the owner that the PyPI publisher names, so never from a fork, and
+  # only once the repository variable PUBLISH_TO_PYPI is true, so a release before the first PyPI version isn't uploaded.
   publish-pypi:
-    if: github.event_name == 'release' && github.repository_owner == 'open-renewables'
+    if: >-
+      github.event_name == 'release' && github.repository_owner == 'open-renewables'
+      && vars.PUBLISH_TO_PYPI == 'true'
     needs: build
     permissions:
       id-token: write

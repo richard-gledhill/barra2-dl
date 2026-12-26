@@ -45,7 +45,7 @@ repository.*
 ## Consequences
 
 - The deferred CLI is about 100 lines: `argparse` to `site_from_dict` to `run_site`, Ctrl-C setting the cancel event,
-  the exit code from `SiteResult.status`.
+  the exit code from `SiteResult.status`. *Note, 2026-12-26 (issue #191): shipped as `cli.py`.*
 - Console output stays the dual pattern (log and print) for now; from a GUI worker thread it adds server-console noise,
   so the GUI relies on the progress callback, and the convention is revisited when the GUI skeleton is built.
   *Note, 2026-12-24 (issue #188): the library now logs only; it no longer prints.*

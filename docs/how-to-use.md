@@ -1,11 +1,12 @@
 # How to use barra2-dl
 
-There are three ways to run barra2-dl. All three use the same downloads, cache and output formats.
+There are four ways to run barra2-dl. All of them use the same downloads, cache and output formats.
 
 | Way | Use it when |
 |---|---|
 | [Notebook GUI](#notebook-gui) | You want to choose sites and nodes on a map, without writing code |
 | [Project toml file](#project-toml-file) | You have one or more sites to download with the same settings, or want a run you can repeat |
+| [Command line](#command-line) | You want to run a project file or one point from a terminal, a scheduled job or another program |
 | [Step by step in Python](#step-by-step-in-python) | You want your own list of variables, or the data in pandas or xarray |
 
 A run covers the AUS-11 (BARRA-R2) or AUST-04 (BARRA-C2) domain at `1hr` or, on AUST-04, `20min`. See
@@ -39,6 +40,8 @@ end = "2023-01-31"
 cache = "cache"              # relative folders are relative to this file
 out = "output"
 # workers = 4                # parallel downloads; the default is one fewer than the CPUs of the machine
+# timeout = 20               # seconds to wait for the server on each request
+# retries = 3                # retries of a file after a server or connection fault
 
 [[site]]
 name = "mast-north"          # becomes the filename prefix
@@ -56,11 +59,11 @@ format = "netcdf"
 
 A point site can also give `nodes` and `node_mean` (see [Choosing specific nodes](#choosing-specific-nodes)), and a site
 can give `polygon` and `node_mean` instead of a point (see [Site boundary](#site-boundary)). Any site can override
-`domain`, `freq`, `preset`, `node_selection`, `format`, `download`, `start` and `end`; `cache`, `out` and `workers` belong
-to the whole project. Unknown keys are errors, so a typo isn't silently ignored. Every key is listed in the
+`domain`, `freq`, `preset`, `node_selection`, `format`, `download`, `start` and `end`; `cache`, `out`, `workers`,
+`timeout` and `retries` belong to the whole project. Unknown keys are errors, so a typo isn't silently ignored. Every key is listed in the
 [project-file reference](project-file.md).
 
-Save it as `project.toml` and run it from Python:
+Save it as `project.toml` and run it with the [command line](#command-line), `barra2-dl run project.toml`, or from Python:
 
 ```python
 import logging
@@ -93,8 +96,60 @@ attempts), the missing months, the outputs, and for each node the requested and 
 (and, for `average4` and `nodes`, its number, which matches the `node<k>` file name, and its weight).
 
 **Retries, progress and cancel.** Each file is retried up to three times (after 1, 2 and 4 seconds) on a timeout,
-connection error, server error or empty response; a 404 is not retried. `download_serial` and `download_multithread`
-return a `FileResult` per file, and take `progress(done, total, result)` and a `threading.Event` to cancel.
+connection error, server error or empty response; a 404 is not retried. If the server is slow or your connection drops,
+raise `timeout` (20 seconds) or `retries` (each further wait doubles, up to 60 seconds), in the project file or as
+arguments of the download functions. `download_serial` and `download_multithread` return a `FileResult` per file, and take
+`progress(done, total, result)` and a `threading.Event` to cancel.
+
+### Data in memory
+
+To use the data directly instead of reading an output file back, call `fetch_site` in place of `run_site`. It downloads,
+checks and merges in the same way, and returns the merged xarray Dataset without writing an output or run summary:
+
+```python
+data = barra2_dl.project.fetch_site(project.sites[0], project.settings)
+if data.dataset is None:  # failed or cancelled
+    print(data.status, data.error)
+else:
+    print(data.dataset)
+    frames = barra2_dl.merge.dataset_to_frames(data.dataset)  # point sites: DataFrames, here with the key 'nearest'
+```
+
+`data` also has the `status`, `missing` months, file results, dataset versions and nodes, and
+`project.site_result_to_dict(data)` returns them as a run summary. The downloaded files are still kept in the `cache`
+folder. A box or `polygon` site needs no `format = "netcdf"` here.
+
+## Command line
+
+Installing barra2-dl adds a `barra2-dl` command. Run a [project file](#project-toml-file), or one point without a file:
+
+```bash
+barra2-dl run project.toml
+barra2-dl point --lat -23.55 --lon 133.40 --start 2023-01-01 --end 2023-03-31 --name mast-north --format netcdf
+```
+
+`barra2-dl point --help` lists the options, which are the [settings keys](project-file.md#settings-keys) of a project file,
+with the same defaults. `cache` and `output` are made in the current folder unless you give `--cache` and `--out`.
+
+Both commands take:
+
+| Option | What it does |
+|---|---|
+| `--dry-run` | Lists the files a run would download and which are already cached, without a request |
+| `--json` | Writes the results to stdout as a JSON list: one [run summary](#project-toml-file) per site, or with `--dry-run` each site's files |
+| `--quiet` | Shows only warnings and errors, not each file |
+
+Results go to stdout, and progress and errors to stderr, so `barra2-dl run project.toml --json > results.json` holds only the
+JSON. Ctrl-C lets the files under way finish and cancels the rest; press it again to stop at once. Run the command again to
+carry on. The exit code tells a calling program what happened:
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Every site is complete |
+| 1 | A site failed |
+| 2 | The command or the project is invalid; nothing was run |
+| 3 | No site failed, but some files are missing |
+| 130 | Cancelled with Ctrl-C |
 
 ## Step by step in Python
 
@@ -169,7 +224,15 @@ barra2_dl.download.list_variables().to_csv('barra2_variables.csv', index=False) 
 ```
 
 `ua10m` and `va10m` are not listed: they are aliases of `uas` and `vas`. The list is as it was when your installed
-version of barra2-dl was built; the function doesn't ask the server.
+version of barra2-dl was built; the function doesn't ask the server. To see whether BARRA2 has added or removed variables
+since, call `inventory_changes`, which makes a few small requests:
+
+```python
+for change in barra2_dl.download.inventory_changes():  # empty if your list is up to date
+    print(change)  # for example: AUS-11 1hr: added newvar; removed oldvar
+```
+
+It only reports. An added variable can be downloaded once a barra2-dl release lists it.
 
 At AUST-04 `20min` some presets are only partly available, and `list_variables` lists the part that is. To check that a
 whole preset can be downloaded, use `preset_variables`, which raises an error if it can't.
@@ -479,7 +542,7 @@ Time zone,UTC
 Time stamp,"instantaneous at the stamp; time-mean variables (pr, rsds) are stamped mid-step"
 Dataset versions,"v20231001, v20240516"
 Downloaded,2026-12-26
-Created by,barra2-dl 0.7.0
+Created by,barra2-dl 0.8.0
 License,"CC BY 4.0, Bureau of Meteorology"
 References,http://www.bom.gov.au/research/publications/researchreports/BRR-067.pdf
 Header lines,22
@@ -522,7 +585,8 @@ logging.getLogger('barra2_dl').setLevel(logging.INFO)
 ```
 
 Progress is logged at `INFO`; failed downloads and failed sites at `ERROR`. An app that follows a run shouldn't read the
-messages: use the `progress` callback and the returned results (`FileResult` for each file, `SiteResult` for each site).
+messages: use the `progress` callback and the returned results (`FileResult` for each file, `SiteResult` or `SiteData` for each site).
+An app that isn't written in Python can run the [command line](#command-line) with `--json`.
 
 ## Timestamps: :00 and :30
 
