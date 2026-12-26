@@ -118,14 +118,14 @@ class LatLonPoint:
 class LatLonBBox:
     """A north south east west bounding box by latitude and longitude.
 
+    Each value is checked on its own. project.validate and download.area_data_urlfilenames check that north is greater
+    than south and east greater than west.
+
     Attributes:
         north (Latitude): Custom Geodetic
         south (Latitude): Custom Geodetic
         east (Longitude): Custom Geodetic
         west (Longitude): Custom Geodetic
-
-    Todo:
-        Add checks to make sure co-ordinates are correct with respect to each other.
     """
 
     north: Latitude
