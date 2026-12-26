@@ -17,7 +17,7 @@ from pathlib import Path
 
 import requests
 
-from barra2_dl.download import _server_variables
+from barra2_dl.download import _new_session, _server_variables
 from barra2_dl.globals import BARRA2_DOMAINS, BARRA2_FREQS
 
 THREDDS = 'https://thredds.nci.org.au/thredds'
@@ -50,7 +50,7 @@ def main() -> int:
     jobs = []
     for domain, model in BARRA2_DOMAINS.items():
         for freq in [*BARRA2_FREQS[domain], 'fx']:
-            names = sorted(_server_variables(domain, freq))
+            names = sorted(_server_variables(domain, freq, _new_session()))
             print(f'{domain} {freq}: {len(names)} variables')
             jobs += [(domain, model, freq, var) for var in names]
 

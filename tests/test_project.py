@@ -84,9 +84,9 @@ class _Server:
 
 @pytest.fixture
 def server(monkeypatch: pytest.MonkeyPatch) -> _Server:
-    """Replace requests.get with the fake server, retries without waiting, and the variables with the fixtures'."""
+    """Replace Session.get with the fake server, retries without waiting, and the variables with the fixtures'."""
     fake = _Server()
-    monkeypatch.setattr(requests, 'get', fake.get)
+    monkeypatch.setattr(requests.Session, 'get', staticmethod(fake.get))
     monkeypatch.setattr(barra2_dl.download.time, 'sleep', lambda _seconds: None)
     real_preset_variables = barra2_dl.project.preset_variables
 
@@ -95,7 +95,7 @@ def server(monkeypatch: pytest.MonkeyPatch) -> _Server:
         return FIXTURE_VARS
 
     monkeypatch.setattr(barra2_dl.project, 'preset_variables', fixture_variables)
-    monkeypatch.setattr(barra2_dl.project, 'resolve_variable_versions', lambda *_args: VERSIONS)
+    monkeypatch.setattr(barra2_dl.project, 'resolve_variable_versions', lambda *_args, **_kwargs: VERSIONS)
     return fake
 
 
@@ -243,6 +243,9 @@ def test_project_from_dict_reports_every_problem_at_once() -> None:
     [
         ({'workers': 'many'}, {}, (None, 'workers')),
         ({'workers': True}, {}, (None, 'workers')),
+        ({'timeout': 'long'}, {}, (None, 'timeout')),
+        ({'retries': 1.5}, {}, (None, 'retries')),
+        ({}, {'timeout': 5}, ('a', 'timeout')),
         ({'start': 5}, {}, (None, 'start')),
         ({'start': '31/01/2023'}, {}, (None, 'start')),
         ({}, {'lat': 'north'}, ('a', 'lat/lon')),
@@ -303,6 +306,9 @@ def test_project_from_dict_settings_must_be_a_table() -> None:
         ({'download': 'grib'}, {}, 'download'),
         ({'start': '2023-02-01'}, {}, 'start'),
         ({'workers': 0}, {}, 'workers'),
+        ({'timeout': 0}, {}, 'timeout'),
+        ({'timeout': float('nan')}, {}, 'timeout'),
+        ({'retries': -1}, {}, 'retries'),
         ({'download': 'csv', 'node_selection': 'average4'}, {}, 'download'),
         ({'download': 'csv', 'format': 'netcdf'}, {}, 'download'),
     ],
@@ -347,7 +353,7 @@ def test_project_from_dict_box_site_rules(site: dict, expected: str, tmp_path: P
 # region project_to_dict
 def test_project_to_dict_round_trips_every_field_of_settings_and_site(tmp_path: Path) -> None:
     """Settings, a point with overrides, chosen nodes with the mean, a box and a polygon all survive JSON."""
-    settings = _settings(tmp_path, domain='AUS-11', freq='1hr', format='netcdf', workers=3)
+    settings = _settings(tmp_path, domain='AUS-11', freq='1hr', format='netcdf', workers=3, timeout=45.5, retries=0)
     project = Project(
         settings,
         [
@@ -936,6 +942,25 @@ def test_run_site_summary_records_the_workers_used(
 
     assert result.status == 'ok'
     assert result.inputs['workers'] == recorded
+
+
+def test_run_site_uses_and_records_the_timeout_and_retries(
+    server: _Server, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The project's timeout and retries reach the requests and the run summary."""
+    timeouts: list[object] = []
+
+    def busy(_url: str, *, timeout: float) -> _Response:
+        timeouts.append(timeout)
+        return _Response(503, b'busy')
+
+    monkeypatch.setattr(requests.Session, 'get', staticmethod(busy))
+
+    result = run_site(Site('mast', POINT), _settings(tmp_path, timeout=5, retries=1))
+
+    assert {file.attempts for file in result.files} == {2}
+    assert set(timeouts) == {5}
+    assert (result.inputs['timeout'], result.inputs['retries']) == (5, 1)
 
 
 def test_run_site_netcdf_output(server: _Server, tmp_path: Path) -> None:

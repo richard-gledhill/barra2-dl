@@ -452,6 +452,18 @@ def test_gui_workers_box_is_imported_and_saved_with_the_session(app: Any, tmp_pa
 
 
 # region the run
+def test_gui_imported_timeout_and_retries_are_kept(app: Any, tmp_path: Path) -> None:
+    """The form has no box for them, but a project's timeout and retries still apply and are saved."""
+    text = '[settings]\nstart = "2023-01-01"\nend = "2023-01-31"\ntimeout = 45\nretries = 1\n'
+    site = '[[site]]\nname = "mast"\nlat = -23.55\nlon = 133.4\n'
+
+    gui.import_from_upload(app, [_upload('project.toml', (text + site).encode())])
+    gui._save_session(app)
+
+    saved = json.loads((tmp_path / gui.SESSION_FILE).read_text(encoding='utf-8'))['settings']
+    assert (saved['timeout'], saved['retries']) == (45, 1)
+
+
 @pytest.mark.parametrize(('typed', 'used'), [('', 6), (' 2 ', 2)])
 def test_gui_run_uses_the_workers_box(app: Any, monkeypatch: pytest.MonkeyPatch, typed: str, used: int) -> None:
     """A run uses the number typed, or the machine's default when the box is blank, which the session leaves out."""

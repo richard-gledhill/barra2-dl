@@ -56,6 +56,8 @@ _POINT_SETTINGS = (
     'cache',
     'out',
     'workers',
+    'timeout',
+    'retries',
 )
 # endregion
 
@@ -120,6 +122,8 @@ def _parser() -> argparse.ArgumentParser:
     point.add_argument('--cache', help='folder for the downloaded files (default: cache)')
     point.add_argument('--out', help='folder for the output and run summary (default: output)')
     point.add_argument('--workers', type=int, help='parallel downloads (default: one fewer than the CPUs)')
+    point.add_argument('--timeout', type=float, help='seconds to wait for the server (default: 20)')
+    point.add_argument('--retries', type=int, help='retries of a file after a server fault (default: 3)')
     return parser
 
 

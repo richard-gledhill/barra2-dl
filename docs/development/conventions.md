@@ -53,7 +53,7 @@ Only the owner changes either file.
   tests that don't mirror a module (`tests/test_package.py`) get no regions.
 
 **Tests**
-- Use `tmp_path`. No network in the default suite: fake `requests.get` and test through the public functions. Tests
+- Use `tmp_path`. No network in the default suite: fake `requests.Session.get` and test through the public functions. Tests
   that need the real THREDDS server are skipped unless `BARRA2_LIVE=1`.
 - Test files mirror their module (`tests/test_<module>.py`). Name tests `test_<subject>_<scenario>`, in the present
   tense.
