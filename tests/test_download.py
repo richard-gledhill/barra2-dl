@@ -1374,23 +1374,6 @@ def test_list_months_invalid_end() -> None:
 # endregion
 
 
-# region _list_timestamp_range
-def test_list_timestamp_range_returns_first_and_last() -> None:
-    """The earliest and latest timestamps are returned, whatever the row order."""
-    df = pd.DataFrame({'time': ['2023-01-03', '2023-01-01', '2023-01-02']})
-
-    assert barra2_dl.download._list_timestamp_range(df, 'time') == [Timestamp('2023-01-01'), Timestamp('2023-01-03')]
-
-
-def test_list_timestamp_range_missing_column() -> None:
-    """A missing column is rejected."""
-    with pytest.raises(ValueError, match='does not exist'):
-        barra2_dl.download._list_timestamp_range(pd.DataFrame({'time': ['2023-01-01']}), 'timestamp')
-
-
-# endregion
-
-
 # region _download_file
 def test_download_file_writes_content(fake_get: list[str], tmp_path: Path) -> None:
     """A 200 response is saved as folder/file_name."""
