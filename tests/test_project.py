@@ -18,13 +18,14 @@ import barra2_dl.project
 from barra2_dl.download import FileResult
 from barra2_dl.globals import BARRA2_GRID_SPACING
 from barra2_dl.mapping import LatLonBBox, LatLonPoint, Polygon, nearest_nodes, read_polygon
-from barra2_dl.merge import read_csv
+from barra2_dl.merge import dataset_to_frames, read_csv
 from barra2_dl.project import (
     Problem,
     Project,
     ProjectError,
     Settings,
     Site,
+    fetch_site,
     load_project,
     plan_site,
     project_from_dict,
@@ -796,7 +797,114 @@ def test_plan_site_polygon_lists_the_area_files_of_the_widened_bounding_box(serv
 # endregion
 
 
+# region fetch_site
+def test_fetch_site_returns_the_data_and_writes_only_the_cache(server: _Server, tmp_path: Path) -> None:
+    """The merged Dataset comes back with its provenance; no output, run summary or output folder is written."""
+    settings = _settings(tmp_path)
+
+    data = fetch_site(Site('mast', POINT), settings)
+
+    assert (data.status, data.error, data.missing) == ('ok', None, [])
+    assert data.dataset is not None
+    assert data.dataset.attrs['node_selection'] == 'nearest'
+    assert 'v50m[unit="m s-1"]' in dataset_to_frames(data.dataset)['nearest'].columns
+    assert data.variable_versions == VERSIONS
+    assert data.nodes[0]['distance_km'] > 0
+    assert [path.name for path in tmp_path.iterdir()] == ['cache']
+
+
+@pytest.mark.parametrize('overrides', [{}, {'node_selection': 'average4'}], ids=['nearest', 'average4'])
+def test_fetch_site_gives_the_data_run_site_writes(overrides: dict[str, Any], server: _Server, tmp_path: Path) -> None:
+    """The Dataset holds the same values as the netCDF file of the same run."""
+    settings, site = _settings(tmp_path, format='netcdf'), Site('mast', POINT, overrides=overrides)
+
+    data = fetch_site(site, settings)
+    result = run_site(site, settings)
+
+    assert data.dataset is not None
+    with xr.open_dataset(result.outputs[0]) as written:
+        xr.testing.assert_allclose(data.dataset, written)
+    assert [file.status for file in result.files] == ['skipped'] * len(data.files)
+
+
+def test_fetch_site_csv_download(server: _Server, tmp_path: Path) -> None:
+    """The csv download gives a Dataset too."""
+    data = fetch_site(Site('mast', POINT, overrides={'download': 'csv'}), _settings(tmp_path))
+
+    assert data.status == 'ok'
+    assert data.dataset is not None
+    assert all('accept=csv_file' in url for url in server.requested)
+
+
+@pytest.mark.parametrize('overrides', [{}, {'format': 'csv'}], ids=['setting', 'override'])
+@pytest.mark.parametrize('place', [{'bbox': BOX}, {'polygon': TWO_CELLS}], ids=['box', 'polygon'])
+def test_fetch_site_area_needs_no_netcdf_format(
+    place: dict[str, Any], overrides: dict[str, Any], server: _Server, tmp_path: Path
+) -> None:
+    """The output format doesn't matter in memory, so an area runs with the csv default."""
+    data = fetch_site(Site('farm', overrides=overrides, **place), _settings(tmp_path))
+
+    assert data.status == 'ok'
+    assert data.dataset is not None
+    assert {'lat', 'lon'} <= set(data.dataset.dims)
+    assert ('covered' in data.inputs) is ('polygon' in place)
+
+
+def test_fetch_site_partial_failed_and_cancelled(server: _Server, tmp_path: Path) -> None:
+    """A gap still gives data; with nothing downloaded or a cancelled run there is no Dataset."""
+    cancel = threading.Event()
+    cancel.set()
+    cancelled = fetch_site(Site('mast', POINT), _settings(tmp_path), cancel=cancel)
+    server.fail = ('thredds',)
+    failed = fetch_site(Site('mast', POINT), _settings(tmp_path))
+    server.fail = ('var=tas',)
+    partial = fetch_site(Site('mast', POINT), _settings(tmp_path))
+
+    assert (cancelled.status, cancelled.dataset) == ('cancelled', None)
+    assert (failed.status, failed.dataset) == ('failed', None)
+    assert 'No data files' in str(failed.error)
+    assert (partial.status, partial.missing) == ('partial', ['tas 2023-01'])
+    assert partial.dataset is not None
+
+
+def test_fetch_site_invalid_site_raises_before_any_request(server: _Server, tmp_path: Path) -> None:
+    """An invalid site is refused as run_site refuses it."""
+    with pytest.raises(ProjectError):
+        fetch_site(Site('bad name', POINT), _settings(tmp_path))
+
+    assert server.requested == []
+
+
+def test_fetch_site_result_to_dict_has_the_run_summary_keys(server: _Server, tmp_path: Path) -> None:
+    """The provenance is available as the same plain data as a run summary, with no outputs."""
+    settings = _settings(tmp_path)
+
+    data = json.loads(json.dumps(site_result_to_dict(fetch_site(Site('mast', POINT), settings))))
+
+    assert data['outputs'] == []
+    assert data.keys() == site_result_to_dict(run_site(Site('mast', POINT), settings)).keys()
+
+
+# endregion
+
+
 # region run_site
+def test_run_site_an_output_that_cannot_be_written_fails_the_site(
+    server: _Server, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """An error while writing is returned as a failed site with a summary, not raised."""
+
+    def full(*_args: object) -> None:
+        raise OSError('disk full')
+
+    monkeypatch.setattr(barra2_dl.project, 'write_csv', full)
+
+    result = run_site(Site('mast', POINT), _settings(tmp_path))
+
+    assert (result.status, result.error, result.outputs) == ('failed', 'OSError: disk full', [])
+    assert json.loads(result.summary_path.read_text())['status'] == 'failed'
+
+
 def test_run_site_nearest_csv_writes_output_with_header_and_summary(server: _Server, tmp_path: Path) -> None:
     """The default run downloads netCDF4, writes csv under the metadata header, and writes the run summary."""
     settings = _settings(tmp_path)
