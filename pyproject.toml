@@ -1,6 +1,6 @@
 [project]
 name = "barra2-dl"
-version = "0.7.0"
+version = "0.8.0"
 description = "A tool for downloading BARRA version 2 (BARRA2) atmospheric reanalysis data."
 authors = [{ name = "Richard Gledhill" }]
 maintainers = [{ name = "Open Renewables" }]

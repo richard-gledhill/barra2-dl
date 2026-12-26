@@ -3,8 +3,8 @@
 The test strategy and known gaps.
 
 - **Level:** unit tests per module in `tests/test_<module>.py`, plus doctests collected by `--doctest-modules`.
-- **Offline by default:** `requests.get` is faked, files go to `tmp_path`. Tests that hit the real THREDDS server run
-  only with `BARRA2_LIVE=1`.
+- **Offline by default:** `requests.Session.get` is faked, files go to `tmp_path`. Tests that hit the real THREDDS server
+  run only with `BARRA2_LIVE=1`. A monthly workflow (`check-inventory.yml`) runs the one that compares the variable list.
 - **Coverage:** line and branch on `src` and `scripts/gui`, reported by `make test`, which fails below 95% (`fail_under` in
   `pyproject.toml`).
 - **Known bugs** are pinned as strict `xfail` tests; see [`../backlog.md`](../backlog.md).

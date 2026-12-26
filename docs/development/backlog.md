@@ -50,8 +50,6 @@ The detail is in the [roadmap](requirements/wind-engineering-roadmap-prd.md).
 - Data-quality and summary report
   ([section 3](requirements/wind-engineering-roadmap-prd.md#3-opportunities-ranked), item 9).
 
-The command-line tool is now [issue #191](https://github.com/open-renewables/barra2-dl/issues/191).
-
 ## Tooling and process (from the scratch-cookiecutter-uv template review)
 
 - Ruff niceties from the template: `fix = true`, `format.preview`.

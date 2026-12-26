@@ -6,7 +6,8 @@ The public API is every name in the `__all__` of `convert`, `download`, `globals
 `project` is the entry point for whole runs: start there, and use the others for single steps. Names starting with `_` and everything in `scripts/`
 (the notebook GUI included) are not covered. The [project-file format](project-file.md) that `load_project` reads and
 the run summary that `site_result_to_dict` returns are covered too; the run summary carries a `schema_version`, the
-project file has none.
+project file has none. So are the options, `--json` output and exit codes of the
+[`barra2-dl` command](how-to-use.md#command-line), but not the wording of its messages.
 
 Treat the lists and dictionaries in `globals` as read-only: editing one changes it for the whole program. Copy it first,
 for example `list(BARRA2_PRESETS['wind'])`, if you want to change it.
