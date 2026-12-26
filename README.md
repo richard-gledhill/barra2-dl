@@ -81,10 +81,10 @@ https://opus.nci.org.au/pages/viewpage.action?pageId=264241166
 
 ## Installation
 
-You need Python 3.12 or later. barra2-dl is targeting release on PyPI from version 0.7.0:
+You need Python 3.12 or later and [Git](https://git-scm.com/). barra2-dl is not on PyPI yet, so install it from GitHub:
 
 ```bash
-pip install barra2-dl
+pip install git+https://github.com/richard-gledhill/barra2-dl.git
 ```
 
 Install it into a virtual environment rather than your system's Python:
@@ -102,12 +102,6 @@ python -m venv .venv
 source .venv/bin/activate
 
 # 3. Install
-pip install barra2-dl
-```
-
-For the latest code on `main`, and before it is released on PyPI install from the GitHub repository:
-
-```bash
 pip install git+https://github.com/richard-gledhill/barra2-dl.git
 ```
 
