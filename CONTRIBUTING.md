@@ -18,7 +18,7 @@ prefix out.
 
 ## One magic command
 
-Run `make check` and `make test` to run everything we have!
+Run `make check`, `make test` and `make docs-test` to run everything we have!
 
 ## Tests
 
@@ -42,7 +42,7 @@ ruff format --check --diff .
 
 Directories excluded from `ruff` (`.venv`, `.git`, `build`, etc.) are configured in
 `pyproject.toml`'s `[tool.ruff]` section. These steps are mandatory during the CI, and
-`make lint` / `make check` run them all together (see [Makefile](https://github.com/richard-gledhill/barra2-dl/blob/main/Makefile)).
+`make lint` / `make check` run them all together (see [Makefile](https://github.com/open-renewables/barra2-dl/blob/main/Makefile)).
 
 ## Type checks
 
@@ -94,7 +94,7 @@ Before submitting your code please do the following steps:
 8. Run `ruff check` and `ruff format --check` to ensure that style is correct
 9. Run `make docs-test` to check that only user pages are published and the docs build cleanly
 
-Or just run `make check` and `make test`, which cover all of the above.
+Or just run `make check`, `make test` and `make docs-test`, which run all of the checks above.
 
 ## Releasing
 
@@ -110,7 +110,7 @@ package to PyPI. A manual run of that workflow redeploys the documentation only.
 PyPI publishing uses [Trusted Publishing](https://docs.pypi.org/trusted-publishers/), so there is no API token. Before
 the first release:
 
-- On PyPI, add a pending trusted publisher: project `barra2-dl`, owner `richard-gledhill`, repository `barra2-dl`,
+- On PyPI, add a pending trusted publisher: project `barra2-dl`, owner `open-renewables`, repository `barra2-dl`,
   workflow `on-release-main.yml`, environment `pypi`
 - On GitHub, create the environment `pypi`, restricted to `v*` tags, optionally with a required reviewer
 

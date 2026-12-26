@@ -1,10 +1,10 @@
 [project]
 site_name = "barra2-dl"
 site_description = "A tool for downloading BARRA version 2 (BARRA2) atmospheric reanalysis data."
-site_author = "akarich73"
-site_url = "https://richard-gledhill.github.io/barra2-dl"
-repo_url = "https://github.com/richard-gledhill/barra2-dl"
-repo_name = "richard-gledhill/barra2-dl"
+site_author = "Richard Gledhill"
+site_url = "https://open-renewables.github.io/barra2-dl"
+repo_url = "https://github.com/open-renewables/barra2-dl"
+repo_name = "open-renewables/barra2-dl"
 edit_uri = "edit/main/docs/"
 copyright = "Copyright (c) 2024 Richard Gledhill, MIT licence."
 
@@ -51,7 +51,7 @@ toggle.name = "Switch to light mode"
 # No PyPI social link yet: add it once the first release is on PyPI.
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
-link = "https://github.com/richard-gledhill/barra2-dl"
+link = "https://github.com/open-renewables/barra2-dl"
 
 # Setting this list replaces Zensical's default set of extensions. The pages use only these; add one here before
 # using its syntax (admonitions, tabs, task lists and so on).

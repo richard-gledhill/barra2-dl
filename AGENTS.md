@@ -150,8 +150,8 @@ build URLs → `download_multithread` into a cache dir → `merge_csvs_to_df` �
 
 ## Conventions
 
-- Requires Python ≥3.12; `download.py` uses 3.12+ `type` alias syntax
-  (`type URLFilenamePair = tuple[str, str]`) and `match`/`case`.
+- Requires Python ≥3.12; `globals.py` and `download.py` use 3.12+ `type` alias syntax
+  (`type URLFilenamePair = tuple[str, str]`).
 - Style is enforced by `ruff` alone (lint + format, config in `pyproject.toml`'s
   `[tool.ruff]`; wemake-python-styleguide/flake8/nitpick were removed) plus `mypy`
   (`[tool.mypy]`, *not* strict mode, but `disallow_untyped_defs = true`, so every function is annotated).

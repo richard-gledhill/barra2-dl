@@ -13,7 +13,7 @@ The GUI is not part of the installed package: it runs from a clone of the reposi
 everything else (JupyterLab and the other GUI packages add about 140 MB):
 
 ```bash
-git clone https://github.com/richard-gledhill/barra2-dl.git
+git clone https://github.com/open-renewables/barra2-dl.git
 cd barra2-dl
 uv run --group gui python scripts/gui/launch.py
 ```
