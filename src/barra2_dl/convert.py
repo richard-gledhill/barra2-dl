@@ -139,18 +139,14 @@ def convert_wind_components(
     from the height in BARRA2_WIND_VARS. The 10 m server names uas and vas are renamed to their BARRA2_VAR_ALIASES
     (ua10m, va10m), so every height is named alike for import into other software.
 
+    A height with only one of ua and va is left as it is, with a warning in the log. A frame with no wind components is
+    returned without additional columns.
+
     Args:
         df_merged: Dataframe with wind data ua and va columns to convert to v and phi
 
     Returns:
-        Dataframe: With additional converted columns
-
-    Raises:
-        ValueError: If there are not wind components to convert.
-
-    Todo:
-        Add checks for ua and va components
-        Update function as following leverages global variables
+        Dataframe: A new frame with additional converted columns. The rows and their index are unchanged.
     """
     # map each variable name to its full column header, e.g. 'ua50m' -> 'ua50m[unit="m s-1"]'
     columns = {str(column).split('[', 1)[0]: column for column in df_merged.columns}
@@ -163,22 +159,18 @@ def convert_wind_components(
             ua_values = df_merged[columns[ua]].tolist()
             va_values = df_merged[columns[va]].tolist()
 
-            df_processed_v = pd.DataFrame(
-                wind_components_to_speed(ua_values, va_values),
-                columns=[f'v{height}m[unit="m s-1"]'],
+            # assign lists, not frames: they go in by position, so a filtered or re-sorted frame keeps its rows together
+            df_processed = df_processed.assign(
+                **{
+                    f'v{height}m[unit="m s-1"]': wind_components_to_speed(ua_values, va_values),
+                    f'v{height}m_phi_met[unit="degrees"]': wind_components_to_direction(ua_values, va_values),
+                }
             )
-
-            # instantiate a temp dataframe for the phi value
-            df_processed_phi_met = pd.DataFrame(
-                wind_components_to_direction(ua_values, va_values),
-                columns=[f'v{height}m_phi_met[unit="degrees"]'],
-            )
-
-            # Merge the current variable DataFrame with the combined DataFrame
-            df_processed = df_processed.join(df_processed_v)
-            df_processed = df_processed.join(df_processed_phi_met)
 
             logger.info(f'Converted: {columns[ua]}, {columns[va]}')
+        elif ua in columns or va in columns:
+            present, missing = (ua, va) if ua in columns else (va, ua)
+            logger.warning(f'Not converted: {present} has no matching {missing}')
 
     # rename server names to their aliases, keeping the unit suffix, e.g. uas[unit="m s-1"] -> ua10m[unit="m s-1"]
     renames = {
@@ -186,13 +178,7 @@ def convert_wind_components(
         for alias, server in BARRA2_VAR_ALIASES.items()
         if server in columns
     }
-    df_processed = df_processed.rename(columns=renames)
-
-    # todo check if df_processed was updated
-    # if df_processed == df_merged:
-    #     raise ValueError('No ua or va values in the dataframe to convert.')
-
-    return df_processed
+    return df_processed.rename(columns=renames)
 
 
 def convert_units(
