@@ -1,0 +1,32 @@
+name: Check variable list
+
+# Compares the variable list in the package with the BARRA2 server. Kept out of ci-ok, so an NCI outage or a change on
+# the server never blocks a pull request. A difference and an unreachable server fail with different messages.
+on:
+  schedule:
+    - cron: '23 4 2 * *' # monthly
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-inventory:
+    if: github.event_name == 'workflow_dispatch' || github.repository_owner == 'open-renewables'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up the environment
+        uses: ./.github/actions/setup-python-env
+        with:
+          no-group: docs
+
+      - name: Compare the variable list with the server
+        env:
+          BARRA2_LIVE: '1'
+        run: uv run pytest tests/test_download.py::test_inventory_matches_server
