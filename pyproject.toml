@@ -37,6 +37,9 @@ dependencies = [
     "h5py>=3.16.0",
 ]
 
+[project.scripts]
+barra2-dl = "barra2_dl.cli:main"
+
 [project.urls]
 Repository = "https://github.com/open-renewables/barra2-dl"
 Documentation = "https://open-renewables.github.io/barra2-dl/"
