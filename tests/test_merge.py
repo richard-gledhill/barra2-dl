@@ -128,6 +128,21 @@ def test_merge_csvs_to_df_multiple_index_columns(tmp_path: Path) -> None:
     assert sorted(df.columns) == ['station', 'time', 'ua50m', 'va50m']
 
 
+@pytest.mark.parametrize(('latitudes', 'warned'), [((-23.5, -30.0), True), ((-23.5, -23.5), False)])
+def test_merge_csvs_to_df_warns_of_several_nodes(
+    latitudes: tuple[float, float], warned: bool, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Files of two sites matched by one pattern are merged, with a warning; one site gives none."""
+    for number, latitude in enumerate(latitudes):
+        row = dict(zip(BARRA2_INDEX, ['2023-01-01T00:00:00Z', 0, latitude, 133.4], strict=True))
+        pd.DataFrame([row | {f'q{number}': 1.0}]).to_csv(tmp_path / f'site{number}.csv', index=False)
+
+    with caplog.at_level('WARNING', logger='barra2_dl.merge'):
+        merge_csvs_to_df(str(tmp_path), index_for_join=BARRA2_INDEX)
+
+    assert ('hold 2 nodes' in caplog.text) is warned
+
+
 def test_merge_csvs_to_df_skips_fixed_field_files(tmp_path: Path) -> None:
     """An fx file such as the automatic orog download is left out, so a loose pattern adds no 1970 row."""
     _write_csv(

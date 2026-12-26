@@ -413,14 +413,11 @@ def test_point_data_urlfilenames_20min_has_three_steps_per_hour() -> None:
     assert times.iloc[-1] == '2020-01-31T23:40:00Z'
 
 
-@pytest.mark.xfail(strict=True, reason='fileout_prefix=None is documented as a todo and yields a "None_" filename')
 def test_point_data_urlfilenames_default_prefix() -> None:
-    """A missing prefix should not leak the string 'None' into filenames."""
-    (_, name), *_ = barra2_dl.download.point_data_urlfilenames(
-        BARRA2_URL, ['ua50m'], -23.5, 133.4, '2023-01-01', '2023-01-31'
-    )
+    """Without a prefix the filenames start with the domain."""
+    pairs = barra2_dl.download.point_data_urlfilenames(BARRA2_URL, ['ua50m'], -23.5, 133.4, '2023-01-01', '2023-01-31')
 
-    assert not name.startswith('None')
+    assert [name for _, name in pairs] == ['AUS-11_1hr_ua50m_20230101_20230131.csv', 'AUS-11_fx_orog.csv']
 
 
 def test_point_data_urlfilenames_unknown_variable() -> None:
@@ -707,6 +704,21 @@ def test_point_data_urlfilenames_average4_box_returns_nodes_around_the_site(
 
 # region area_data_urlfilenames
 BOX = LatLonBBox(north=-23.4, south=-23.7, east=133.5, west=133.2)
+
+
+@pytest.mark.parametrize(
+    'box',
+    [
+        LatLonBBox(north=-23.7, south=-23.4, east=133.5, west=133.2),
+        LatLonBBox(north=-23.4, south=-23.7, east=133.2, west=133.5),
+        LatLonBBox(north=-23.4, south=-23.4, east=133.5, west=133.2),
+    ],
+    ids=['north below south', 'east left of west', 'no height'],
+)
+def test_area_data_urlfilenames_box_the_wrong_way_round(box: LatLonBBox) -> None:
+    """A box that is inside out, or has no height or width, is rejected before any URL is built."""
+    with pytest.raises(ValueError, match='north must be greater than south and east greater than west'):
+        barra2_dl.download.area_data_urlfilenames(box, ['ua50m'], '2023-01-01', '2023-01-31', 'farm')
 
 
 def test_area_data_urlfilenames_requests_the_box_with_the_box_in_the_name() -> None:

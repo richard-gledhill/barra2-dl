@@ -6,9 +6,7 @@ fail loudly once the bug is fixed, so remove the `xfail` in the same change.
 
 ## Known bugs
 
-| Item | Detail | Pinned by |
-|---|---|---|
-| `None_` filename prefix | `point_data_urlfilenames(..., fileout_prefix=None)` produces filenames starting `None_`. | `tests/test_download.py::test_point_data_urlfilenames_default_prefix` |
+None.
 
 ## Manual checks owed
 
@@ -20,11 +18,8 @@ fail loudly once the bug is fixed, so remove the `xfail` in the same change.
 
 - Reuse a covering file for a `nearest_nodes` lookup of a nearby point (today each distinct point has its own pair of
   small files in `<cache>/nodes`).
-- Download only new data using the existing time range (`_list_timestamp_range`), with a validity check for files
+- Download only new data using the existing time range, with a validity check for files
   downloaded in the last three months.
-- Default `fileout_prefix` and naming files by BARRA2 node.
-- Checks for mismatched or multiple suffixed columns in `_merge_suffix_columns`, and for missing `ua`/`va` pairs in
-  `convert_wind_components`.
 
 ## Deferred features (from slice 2b)
 

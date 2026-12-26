@@ -149,7 +149,7 @@ def point_data_urlfilenames(
         longitude (float |int):  Point longitude.
         start_datetime (str | datetime): Used to define start of inclusive download period
         end_datetime (str | datetime): Used to define end of inclusive download period
-        fileout_prefix (str): Optional prefix for downloaded file. E.g. location reference
+        fileout_prefix (str | None): Prefix for the filenames, e.g. a location reference. Default none.
         fileout_type (str | None): Download format, 'csv_file' or 'netcdf4'. Default csv_file for the nearest node and
             netcdf4 for average4.
         domain (str): BARRA2 domain, a key of BARRA2_DOMAINS. Default 'AUS-11'.
@@ -181,10 +181,6 @@ def point_data_urlfilenames(
         ['site_AUS-11_1hr_average4_uas_20200101_20200131.nc', 'site_AUS-11_fx_average4_orog.nc']
         >>> 'north=-33.77&south=-33.99&east=151.29&west=151.07' in pairs[0][0]
         True
-
-    Todo:
-        Set default fileout_prefix if not set by user
-        Add option to name file_prefix using BARRA2 node if fileout_prefix is None
     """
     if node_selection not in ('nearest', 'average4'):
         raise ValueError(f'node_selection <{node_selection}> is not supported here; use nearest or average4.')
@@ -241,7 +237,7 @@ def area_data_urlfilenames(
         barra2_vars (list): A preset from preset_variables, or set explicitly. Aliases are resolved as for points.
         start_datetime (str | datetime): Used to define start of inclusive download period
         end_datetime (str | datetime): Used to define end of inclusive download period
-        fileout_prefix (str): Optional prefix for downloaded file. E.g. wind farm reference
+        fileout_prefix (str | None): Prefix for the filenames, e.g. a wind farm reference. Default none.
         fileout_type (str): Download format; only 'netcdf4'.
         domain (str): BARRA2 domain, a key of BARRA2_DOMAINS. Default 'AUS-11'.
         freq (str): BARRA2 frequency available for the domain in BARRA2_FREQS. Default '1hr'.
@@ -250,8 +246,8 @@ def area_data_urlfilenames(
         list[URLFilenamePair]
 
     Raises:
-        ValueError: If fileout_type is not 'netcdf4', the domain and freq are not in BARRA2_FREQS, or a variable is not
-            available at that domain and freq.
+        ValueError: If fileout_type is not 'netcdf4', the box is not north of its south and east of its west, the
+            domain and freq are not in BARRA2_FREQS, or a variable is not available at that domain and freq.
 
     Examples:
         >>> from barra2_dl.mapping import LatLonBBox, bracket_index
@@ -264,6 +260,8 @@ def area_data_urlfilenames(
     """
     if fileout_type != 'netcdf4':
         raise ValueError(f'An area is a grid and can only be downloaded as netcdf4, not {fileout_type}.')
+    if bbox.north <= bbox.south or bbox.east <= bbox.west:
+        raise ValueError(f'Invalid box <{bbox}>: north must be greater than south and east greater than west.')
     _check_domain_freq(domain, freq)
     box = {'north': float(bbox.north), 'south': float(bbox.south), 'east': float(bbox.east), 'west': float(bbox.west)}
     tag = f'area_n{box["north"]:g}_s{box["south"]:g}_e{box["east"]:g}_w{box["west"]:g}'
@@ -303,7 +301,7 @@ def nodes_data_urlfilenames(
         barra2_vars (list): A preset from preset_variables, or set explicitly. Aliases are resolved as for points.
         start_datetime (str | datetime): Used to define start of inclusive download period
         end_datetime (str | datetime): Used to define end of inclusive download period
-        fileout_prefix (str): Optional prefix for downloaded file. E.g. site reference
+        fileout_prefix (str | None): Prefix for the filenames, e.g. a site reference. Default none.
         domain (str): BARRA2 domain, a key of BARRA2_DOMAINS. Default 'AUS-11'.
         freq (str): BARRA2 frequency available for the domain in BARRA2_FREQS. Default '1hr'.
 
@@ -615,6 +613,7 @@ def _build_pairs(
     model = BARRA2_DOMAINS[domain]
     step = BARRA2_FREQS[domain][freq]
     tag_part = f'{tag}_' if tag else ''
+    prefix_part = '' if fileout_prefix is None else f'{fileout_prefix}_'
 
     # resolve aliases to server names, dropping repeats such as uas and ua10m
     server_vars = list(dict.fromkeys(BARRA2_VAR_ALIASES.get(var, var) for var in barra2_vars))
@@ -652,7 +651,7 @@ def _build_pairs(
             pairs.append(
                 (
                     url,
-                    f'{fileout_prefix}_{domain}_{freq}_{tag_part}{var}'
+                    f'{prefix_part}{domain}_{freq}_{tag_part}{var}'
                     f'_{date.strftime("%Y%m%d")}_{time_end.strftime("%Y%m%d")}.{fileout_ext}',
                 )
             )
@@ -660,7 +659,7 @@ def _build_pairs(
     # fixed fields have one file per domain, so one request each with no time range
     for var in fixed_vars:
         url = fixed_template.format(domain=domain, model=model, var=var, fileout_type=fileout_type, **location)
-        pairs.append((url, f'{fileout_prefix}_{domain}_{BARRA2_FIXED_FREQ}_{tag_part}{var}.{fileout_ext}'))
+        pairs.append((url, f'{prefix_part}{domain}_{BARRA2_FIXED_FREQ}_{tag_part}{var}.{fileout_ext}'))
 
     return pairs
 

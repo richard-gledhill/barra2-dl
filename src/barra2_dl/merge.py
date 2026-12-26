@@ -81,6 +81,7 @@ def merge_csvs_to_df(
     Uses outer join based on index_for_join. If filename wildcard is omitted all csv files in the folder will be merged.
     Fixed-field files (with '_fx_' in the name, such as the automatic orog download) are skipped, because they hold one
     value with a dummy 1970 time rather than a time series; read them with read_fixed_fields.
+    If the files hold more than one node, all of them are merged and a warning is logged.
 
     Args:
         filein_folder (str): Folder
@@ -89,10 +90,6 @@ def merge_csvs_to_df(
 
     Returns:
         DataFrame: A DataFrame with the merged csvs.
-
-    Todo:
-        Add csv check for filename_prefix
-        Add pandas kwargs
     """
     # instantiate dataframe for merging csv files
     df_merged = pd.DataFrame()
@@ -110,6 +107,15 @@ def merge_csvs_to_df(
             df_merged = pd.merge(df_merged, df_add, how='outer', on=index_for_join)
             df_merged = _merge_suffix_columns(df_merged)
             logger.info(f'Merged file: {file}')
+
+    position_columns = BARRA2_INDEX[2:]
+    if set(position_columns) <= set(df_merged.columns):
+        nodes = len(df_merged[position_columns].drop_duplicates())
+        if nodes > 1:
+            logger.warning(
+                f'The files matching <{filename_pattern}> in <{filein_folder}> hold {nodes} nodes. '
+                'To merge one site, give its filename prefix in filename_pattern.'
+            )
 
     return df_merged
 

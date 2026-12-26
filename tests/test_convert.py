@@ -235,6 +235,32 @@ def test_convert_wind_components_1500m() -> None:
     assert 'v1500m_phi_met[unit="degrees"]' in result.columns
 
 
+@pytest.mark.parametrize('index', [[2, 3], [1, 0], [5, 5]], ids=['filtered', 're-sorted', 'repeated'])
+def test_convert_wind_components_keeps_rows_together_for_any_index(index: list[int]) -> None:
+    """Each row gets its own speed and direction, and keeps its label, whatever the index of the frame."""
+    df = pd.DataFrame({'ua50m[unit="m s-1"]': [3.0, 0.0], 'va50m[unit="m s-1"]': [4.0, -2.0]}, index=index)
+
+    result = barra2_dl.convert.convert_wind_components(df)
+
+    assert result['v50m[unit="m s-1"]'].tolist() == [5.0, 2.0]
+    assert result['v50m_phi_met[unit="degrees"]'].tolist() == pytest.approx([216.8699, 0.0])
+    assert result.index.tolist() == index
+
+
+@pytest.mark.parametrize(('present', 'missing'), [('ua50m', 'va50m'), ('va50m', 'ua50m')])
+def test_convert_wind_components_warns_of_half_a_pair(
+    present: str, missing: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """One component without the other can't be converted, so it is left as it is with a warning."""
+    df = pd.DataFrame({f'{present}[unit="m s-1"]': [3.0]})
+
+    with caplog.at_level('WARNING', logger='barra2_dl.convert'):
+        result = barra2_dl.convert.convert_wind_components(df)
+
+    assert list(result.columns) == list(df.columns)
+    assert f'{present} has no matching {missing}' in caplog.text
+
+
 def test_convert_wind_components_does_not_modify_input() -> None:
     """The input frame is left unchanged."""
     df = pd.DataFrame({UA50: [3.0], VA50: [4.0]})
