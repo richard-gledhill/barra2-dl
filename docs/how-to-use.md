@@ -1,21 +1,144 @@
 # How to use barra2-dl
 
-barra2-dl is a pipeline of small steps. You chain them yourself:
+There are three ways to run barra2-dl. All three use the same downloads, cache and output formats.
+
+| Way | Use it when |
+|---|---|
+| [Notebook GUI](#notebook-gui) | You want to choose sites and nodes on a map, without writing code |
+| [Project toml file](#project-toml-file) | You have one or more sites to download with the same settings, or want a run you can repeat |
+| [Step by step in Python](#step-by-step-in-python) | You want your own list of variables, or the data in pandas or xarray |
+
+A run covers the AUS-11 (BARRA-R2) or AUST-04 (BARRA-C2) domain at `1hr` or, on AUST-04, `20min`. See
+[BARRA2 data](barra2-data.md) for what each holds and the known problems in the data. For installing barra2-dl, see
+the [home page](index.md#installation).
+
+## Notebook GUI
+
+The GUI is a Jupyter notebook with a form and a map. It is not part of the installed package: run it from a clone of the
+repository, with [uv](https://docs.astral.sh/uv/):
+
+```bash
+git clone https://github.com/richard-gledhill/barra2-dl.git
+cd barra2-dl
+uv run --group gui python scripts/gui/launch.py
+```
+
+The last line copies the notebook into `./barra2-dl-gui` (or a folder you name after it), never overwriting your
+copy, and opens JupyterLab on it. Run all the cells, then:
+
+1. Drag the mast to your site, or type its latitude and longitude. Draw a polygon to add an area.
+2. Set the dates, domain, preset and output.
+3. **Find nodes** shows the grid nodes; click one to choose it. The violet rings mark what a run will download.
+4. **Run all sites** downloads, merges and writes the output, with a summary under the buttons.
+
+Each run saves your settings to `last_session.json`; **Load last session** brings them back. The form, the map, the
+nodes, the summary and importing a project or polygon are described in the [GUI guide](gui.md), and the keys the GUI
+shares with a project file in the [project-file reference](project-file.md).
+
+## Project toml file
+
+A project file lists your sites and the settings they share, so one short script downloads them all and you can repeat
+the run later. It can also be imported into the notebook GUI.
+
+It is a TOML file with a `[settings]` table and one `[[site]]` table for each mast, point or area. Only `start`, `end` and
+the sites are required (a longer example is `scripts/example_project.toml`):
+
+```toml
+[settings]
+domain = "AUS-11"
+freq = "1hr"
+preset = "wind+density"
+node_selection = "nearest"   # or "average4"; a site with a box or nodes sets its own
+format = "csv"               # the output: csv (with a metadata header) or netcdf
+download = "netcdf4"         # or "csv", for a nearest-node point site with csv output
+start = "2023-01-01"
+end = "2023-01-31"
+cache = "cache"              # relative folders are relative to this file
+out = "output"
+# workers = 4                # parallel downloads; the default is one fewer than the CPUs of the machine
+
+[[site]]
+name = "mast-north"          # becomes the filename prefix
+lat = -23.55
+lon = 133.40
+
+[[site]]
+name = "wind-farm-site"
+polygon = "example_boundary.geojson"   # a GeoJSON or KML outline, WGS 84; relative to this file
+node_mean = true               # optional: also write the area-weighted mean of the nodes it overlaps
+format = "netcdf"              # a boundary is a grid: netCDF only
+
+[[site]]
+name = "farm-area"
+north = -23.40
+south = -23.70
+east = 133.50
+west = 133.20                # a box is an area download: netCDF only
+format = "netcdf"
+```
+
+A point site can also give `nodes` and `node_mean` (see [Choosing specific nodes](#choosing-specific-nodes)), and a site
+can give `polygon` and `node_mean` instead of a point (see [Site boundary](#site-boundary)). Any site can override
+`domain`, `freq`, `preset`, `node_selection`, `format`, `download`, `start` and `end`; `cache`, `out` and `workers` belong
+to the whole project. Unknown keys are errors, so a typo isn't silently ignored. Every key is listed in the
+[project-file reference](project-file.md).
+
+Run it from Python:
+
+```python
+import logging
+
+import barra2_dl
+
+logging.basicConfig(level=logging.INFO, format='%(message)s')  # show progress; the library only logs
+
+project = barra2_dl.project.load_project('project.toml')
+for site in project.sites:
+    result = barra2_dl.project.run_site(site, project.settings)
+    print(result.site, result.status, result.missing, result.outputs)
+```
+
+A project downloads the variables of a preset. For your own list of variables, use the
+[steps](#step-by-step-in-python) instead.
+
+`load_project` checks everything at once and raises one `ProjectError` listing each problem with its site and key (an
+area as csv, `20min` on AUS-11, a preset the frequency doesn't have, a duplicate name ...) before any request. The same
+checks are available as `project.validate(settings, site)`, which returns the problems as data.
+
+`run_site` downloads (netCDF4 by default, with the csv download as an option for a nearest-node point site), merges, and
+writes the output and a run summary. A failing site doesn't raise: its `status` is `ok`, `partial` (output written, some
+files missing, listed in `missing`), `failed` or `cancelled`, so a loop over sites carries on. `project.plan_site` lists the
+files a run would download and which are already cached, without any request.
+
+**Run summary.** `<name>_run_summary.json` is written beside the output for every outcome. It holds the inputs, the
+package and dataset versions, the result of every file (downloaded, skipped, failed or cancelled, with the status code and
+attempts), the missing months, the outputs, and for each node the requested and actual position, distance and `orog`
+(and, for `average4` and `nodes`, its number, which matches the `node<k>` file name, and its weight).
+
+**Retries, progress and cancel.** Each file is retried up to three times (after 1, 2 and 4 seconds) on a timeout,
+connection error, server error or empty response; a 404 is not retried. `download_serial` and `download_multithread`
+return a `FileResult` per file, and take `progress(done, total, result)` and a `threading.Event` to cancel.
+
+## Step by step in Python
+
+`run_site` chains these steps for you. Call them yourself for full control:
 
 1. **Download** one file per variable per month, plus the node altitude, into a cache folder.
 2. **Merge** the cached files into one pandas DataFrame.
 3. **Convert** the wind components to speed and direction, and optionally the units.
 4. **Output** the result as the DataFrame itself, as csv, or as netCDF.
 
-Steps 1 to 3 are the same for the DataFrame and csv outputs. For netCDF there is a parallel route that downloads
-netCDF4 files and merges them straight into an xarray Dataset, with no DataFrame ([Output 3](#output-3-netcdf)). Complete, runnable versions of the whole pipeline are in `scripts/`:
+Steps 1 to 3 below are the same for the DataFrame and csv outputs. For netCDF there is a parallel route that downloads
+netCDF4 files and merges them straight into an xarray Dataset, with no DataFrame ([Output 3](#output-3-netcdf)).
+Complete, runnable versions of the whole pipeline are in
+[`scripts/`](https://github.com/richard-gledhill/barra2-dl/tree/main/scripts):
 
 | Output | Script | Notebook |
 |---|---|---|
 | csv | `example_barra2_dl_csv.py` | `example_barra2_dl_csv.ipynb` |
 | netCDF | `example_barra2_dl_netcdf.py` | `example_barra2_dl_netcdf.ipynb` |
 
-## Steps 1 to 3: download, merge and convert
+### Download, merge and convert
 
 ```python
 from datetime import datetime
@@ -36,15 +159,19 @@ urlfilenames = barra2_dl.download.point_data_urlfilenames(
     BARRA2_URL, variables, point.lat, point.lon, datetime(2023, 1, 1), datetime(2023, 3, 31),
     fileout_prefix='Demo', domain='AUS-11', freq='1hr',
 )
-barra2_dl.download.download_multithread(urlfilenames, cache_dir)  # files already in the cache are skipped
+results = barra2_dl.download.download_multithread(urlfilenames, cache_dir)  # files already in the cache are skipped
+for result in results:
+    if result.status == 'failed':  # failures are returned, not raised
+        print(result.filename, result.error)
 
 df = barra2_dl.merge.merge_csvs_to_df(str(cache_dir), 'Demo_AUS-11_1hr_*.csv', BARRA2_INDEX)
 df = barra2_dl.convert.convert_wind_components(df)
 df = barra2_dl.convert.convert_units(df)  # optional: K to degC, Pa to hPa, precipitation flux to mm h-1
 ```
 
-- Data comes from the grid node nearest the point, on the AUS-11 (BARRA-R2) or AUST-04 (BARRA-C2) domain, at `1hr`
-  or, on AUST-04, `20min`. Variables are checked against the inventory before anything is downloaded.
+- Data comes from the grid node nearest the point; see [Choosing the nodes](#choosing-the-nodes) for the alternatives.
+- Variable names are checked before anything is downloaded. A name that isn't available raises a `ValueError` that lists
+  close matches.
 - The node altitude (`orog`) is downloaded with every point. It is one value, not a time series, so it isn't merged:
   read it with `merge.read_fixed_fields(cache_dir, 'Demo_AUS-11_fx_*.csv')`.
 - At `20min` use the `wind` preset: pressure and humidity are not published every 20 minutes, so `wind+density`
@@ -70,7 +197,7 @@ version of barra2-dl was built; the function doesn't ask the server.
 At AUST-04 `20min` some presets are only partly available, and `list_variables` lists the part that is. To check that a
 whole preset can be downloaded, use `preset_variables`, which raises an error if it can't.
 
-## Output 1: the pandas DataFrame
+### Output 1: the pandas DataFrame
 
 After step 3, `df` is a wide DataFrame with one row per time stamp. Columns carry their unit in the name, for example
 `ua50m[unit="m s-1"]`, and the derived wind columns are `v50m[unit="m s-1"]` (speed) and `v50m_phi_met[unit="degrees"]`
@@ -86,17 +213,10 @@ df['time'] = pd.to_datetime(df['time'])
 df.set_index('time')['v100m[unit="m s-1"]'].resample('MS').mean()
 ```
 
-## Output 2: csv
+### Output 2: csv
 
-```python
-df.to_csv('Demo_converted_20230101_20230331.csv', index=False)
-```
-
-This is the format for spreadsheets and most wind analysis software. The cached per-variable files are csv too, so
-you can also use those directly. See `example_barra2_dl_csv.py`.
-
-The merged frame is written as it is. For the converted frame the example uses `merge.write_df_csv`, which writes the
-same frame under a [metadata header](#csv-metadata-header) (the node, elevation, requested point and dataset versions):
+This is the format for spreadsheets and most wind analysis software. `merge.write_df_csv` writes the DataFrame under a
+[metadata header](#csv-metadata-header) (the node, elevation, requested point and dataset versions):
 
 ```python
 versions = barra2_dl.download.resolve_variable_versions(variables, domain='AUS-11', freq='1hr')
@@ -107,10 +227,11 @@ barra2_dl.merge.write_df_csv(
 )
 ```
 
-The example names its files `<prefix>_<domain>_<freq>_<node type>_merged_<start>_<end>.csv` and `..._converted_...`, as the
-netCDF route names its files.
+For a plain file without the header, use pandas: `df.to_csv('Demo.csv', index=False)`. `example_barra2_dl_csv.py` writes
+both: the merged frame plain, as `<prefix>_<domain>_<freq>_<node type>_merged_<start>_<end>.csv`, and the converted frame
+with the header, as `..._converted_...`.
 
-## Output 3: netCDF
+### Output 3: netCDF
 
 netCDF keeps the units, coordinates and provenance inside the file, and loads lazily, which suits long series. The
 netCDF files are about a third the size of the csv files, and each file also carries the node it came from.
@@ -150,7 +271,7 @@ ds = barra2_dl.merge.to_dataset(df, domain='AUS-11', freq='1hr', requested=point
 
 Here the units are those in the DataFrame, so a frame passed through `convert_units` gives `degC` and `hPa`.
 
-### Layout
+### netCDF layout
 
 - `time` and a `height` dimension (10, 50, 100, 150, 200, 250 and 1500 m, where downloaded). `ua`, `va`,
   `wind_speed` and `wind_from_direction` are `(time, height)`. The 10 m wind (`uas`/`vas`, `ua10m`/`va10m`) is
@@ -167,8 +288,9 @@ Here the units are those in the DataFrame, so a frame passed through `convert_un
 ## Choosing the nodes
 
 By default each series comes from the BARRA2 grid node nearest the point (`nearest`). Three other selections download a
-small grid of real nodes instead (`fileout_type='netcdf4'` is implied, because a grid doesn't fit csv). The nodes always
-come from the server's response, never from arithmetic on the grid spacing.
+small grid of real nodes instead, always as netCDF4 files. The nodes always come from the server's response, never from
+arithmetic on the grid spacing. In a project file, set `node_selection` for the first two; giving a site `nodes`, a box or
+a `polygon` selects the others. The table shows which outputs each can write.
 
 | Selection | What you get | csv | netCDF |
 |---|---|---|---|
@@ -229,7 +351,7 @@ paths = barra2_dl.merge.write_csv(ds, 'output', 'Demo')
 # Demo_AUS-11_1hr_average4_20230101_20230331.csv, Demo_AUS-11_1hr_node1_20230101_20230331.csv, ...
 ```
 
-### Choosing nodes
+### Choosing specific nodes
 
 `mapping.nearest_nodes` looks up the nodes around a point so you can choose among them:
 
@@ -371,13 +493,13 @@ Elevation,747.6107
 Elevation units,m
 Requested latitude,-23.5527472
 Requested longitude,133.3961111
-Distance to node,3.6
+Distance to node,3.944513246971177
 Distance units,km
 Time zone,UTC
-Time stamp,instantaneous at the stamp; time-mean variables (pr, rsds) are stamped mid-step
-Dataset versions,v20240516
-Downloaded,2026-10-31
-Created by,barra2-dl 0.5.0
+Time stamp,"instantaneous at the stamp; time-mean variables (pr, rsds) are stamped mid-step"
+Dataset versions,"v20231001, v20240516"
+Downloaded,2026-12-26
+Created by,barra2-dl 0.7.0
 License,"CC BY 4.0, Bureau of Meteorology"
 References,http://www.bom.gov.au/research/publications/researchreports/BRR-067.pdf
 Header lines,22
@@ -401,100 +523,6 @@ frame = pd.read_csv(path, skiprows=int(header['Header lines']))  # the same fram
 `header=False` writes the bare frame, as the csv route does. Windographer detects and strips a header block like this
 on import. Whether it also reads the latitude, longitude and elevation from the header has not been confirmed; if it
 doesn't, set them in Windographer's Configure Dataset dialog after importing.
-
-## Notebook GUI
-
-To choose sites on a map instead of writing code, run the notebook GUI from a clone of the repository (it needs
-[uv](https://docs.astral.sh/uv/) and is not part of the installed package):
-
-```bash
-git clone https://github.com/richard-gledhill/barra2-dl.git
-cd barra2-dl
-uv run --group gui python scripts/gui/launch.py
-```
-
-The last line copies the notebook into `./barra2-dl-gui` (or a folder you name after it), never overwriting your
-copy, and opens JupyterLab on it. Run all the cells, then:
-
-1. Drag the mast to your site, or type its latitude and longitude. Draw a polygon to add an area.
-2. Set the dates, domain, preset and output.
-3. **Find nodes** shows the grid nodes; click one to choose it. The violet rings mark what a run will download.
-4. **Run all sites** downloads, merges and writes the output, with a summary under the buttons.
-
-Each run saves your settings to `last_session.json`; **Load last session** brings them back. The form, the map, the
-nodes, the summary and importing a project or polygon are described in the [GUI guide](gui.md), and the keys the GUI
-shares with a project file in the [project-file reference](project-file.md). The GUI was raised by
-[atl3b](https://github.com/atl3b) in [issue #59](https://github.com/richard-gledhill/barra2-dl/issues/59).
-
-## Project file
-
-A project file runs several sites with the same settings, and can be a more convenient way to downloaded
-data for a set of masts, a project or projects. It can also be imported into the notebook GUI.
-
-It is TOML, with a
-`[settings]` table and one `[[site]]` table per mast, point or area (`scripts/example_project.toml`):
-
-```toml
-[settings]
-domain = "AUS-11"
-freq = "1hr"
-preset = "wind+density"
-node_selection = "nearest"   # or "average4"; a site with a box or nodes sets its own
-format = "csv"               # the output: csv (with a metadata header) or netcdf
-download = "netcdf4"         # or "csv", for a nearest-node point site with csv output
-start = "2023-01-01"
-end = "2023-01-31"
-cache = "cache"              # relative folders are relative to this file
-out = "output"
-# workers = 4                # parallel downloads; the default is one fewer than the CPUs of the machine
-
-[[site]]
-name = "mast-north"          # becomes the filename prefix
-lat = -23.55
-lon = 133.40
-
-[[site]]
-name = "wind-farm-site"
-polygon = "example_boundary.geojson"   # a GeoJSON or KML outline, WGS 84; relative to this file
-node_mean = true               # optional: also write the area-weighted mean of the nodes it overlaps
-format = "netcdf"              # a boundary is a grid: netCDF only
-
-[[site]]
-name = "farm-area"
-north = -23.40
-south = -23.70
-east = 133.50
-west = 133.20                # a box is an area download: netCDF only
-format = "netcdf"
-```
-
-A point site can also give `nodes` and `node_mean` (see Choosing nodes), and a site can give `polygon` and `node_mean` instead of a point (see Site boundary). Any site can override `domain`, `freq`, `preset`, `node_selection`, `format`, `download`, `start` and `end`; `cache`,
-`out` and `workers` belong to the whole project. Unknown keys are errors, so a typo isn't silently ignored. Every key is listed in the [project-file reference](project-file.md).
-
-```python
-project = barra2_dl.project.load_project('example_project.toml')
-for site in project.sites:
-    result = barra2_dl.project.run_site(site, project.settings)
-    print(result.site, result.status, result.missing)
-```
-
-`load_project` checks everything at once and raises one `ProjectError` listing each problem with its site and key (an
-area as csv, `20min` on AUS-11, a preset the frequency doesn't have, a duplicate name ...) before any request. The same
-checks are available as `project.validate(settings, site)`, which returns the problems as data.
-
-`run_site` downloads (netCDF4 by default, with the csv download as an option for a nearest-node point site), merges, and
-writes the output and a run summary. A failing site doesn't raise: its `status` is `ok`, `partial` (output written, some
-files missing, listed in `missing`), `failed` or `cancelled`, so a loop over sites carries on. `project.plan_site` lists the
-files a run would download and which are already cached, without any request.
-
-**Run summary.** `<name>_run_summary.json` is written beside the output for every outcome. It holds the inputs, the
-package and dataset versions, the result of every file (downloaded, skipped, failed or cancelled, with the status code and
-attempts), the missing months, the outputs, and for each node the requested and actual position, distance and `orog`
-(and, for `average4` and `nodes`, its number, which matches the `node<k>` file name, and its weight).
-
-**Retries, progress and cancel.** Each file is retried up to three times (after 1, 2 and 4 seconds) on a timeout,
-connection error, server error or empty response; a 404 is not retried. `download_serial` and `download_multithread`
-return a `FileResult` per file, and take `progress(done, total, result)` and a `threading.Event` to cancel.
 
 ## Progress messages and embedding
 

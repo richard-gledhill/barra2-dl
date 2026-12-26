@@ -9,7 +9,7 @@ This file provides guidance to AI agents and Claude Code (claude.ai/code) when w
 point data (wind, temperature, etc.) from the Bureau of Meteorology's NCI THREDDS
 server, then merging and converting it for wind resource / energy assessment use.
 It's a data-download-and-transform pipeline, not a service: build URLs → download
-CSVs in parallel → merge them → derive wind speed/direction from u/v components.
+netCDF4 or csv files in parallel → merge them → derive wind speed/direction from u/v components → write csv or netCDF.
 Domain language (BARRA2, AUS-11, AUST-04, `ua`/`va`, `phi_met`) is defined in [CONTEXT.md](CONTEXT.md) — use those terms.
 
 **Before assuming a described feature is fully wired, check
@@ -91,9 +91,8 @@ Trusted Publishing; see "Releasing" in `CONTRIBUTING.md`.
 ## Architecture
 
 The package (`src/barra2_dl/`) is a thin, functional pipeline of independent modules
-tied together only by `__init__.py` (`from . import convert, download, mapping, merge`).
-There is no class-based orchestrator — callers (see `scripts/example_barra2_dl_csv.py`,
-`scripts/example_barra2_dl_netcdf.py` and the README example) chain these modules manually:
+with no class-based orchestrator. Whole runs go through the engine in `project.py`, which the README example, the
+GUI and any other interface use (ADR-004); the example scripts chain the other modules by hand:
 
 1. **`globals.py`** — static configuration: the BARRA2 point URL template
    (`BARRA2_URL`, with private fixed-field and bounding-box variants) with `.format()` placeholders
@@ -108,14 +107,17 @@ There is no class-based orchestrator — callers (see `scripts/example_barra2_dl
    `(url, filename)` pairs (`point_data_urlfilenames`), one URL per variable per
    month (BARRA2 stores each variable/month combination as a separate remote
    file), then fetches them via `download_serial` or `download_multithread`
-   (thread pool sized `cpu_count() - 1`). Downloads are idempotent: an existing
+   (thread pool sized by `default_workers`, one fewer than the CPUs, or `workers=`). `list_variables` lists and
+   searches the inventory. Requests are retried. Downloads are idempotent: an existing
    file on disk is skipped rather than re-fetched, so re-running a script resumes
    rather than re-downloads. HTTP failures are logged as errors and returned, not raised.
 
-3. **`merge.py`** — `merge_csvs_to_df` glob-reads all per-variable CSVs from a
+3. **`merge.py`** — two routes. netCDF: `merge_netcdf_to_dataset` merges netCDF4 downloads into a CF-style xarray
+   Dataset, wind speed and direction included, for every node selection; `write_csv` writes it as csv. csv:
+   `merge_csvs_to_df` glob-reads all per-variable CSVs from a
    cache folder and outer-joins them on `BARRA2_INDEX` into one wide DataFrame,
    reconciling `_x`/`_y` suffix collisions from repeated joins
-   (`_merge_suffix_columns`).
+   (`_merge_suffix_columns`), and `write_df_csv` writes the converted frame.
 
 4. **`convert.py`** — post-processes the merged DataFrame: for each `(ua, va)`
    pair in `BARRA2_WIND_VARS` present as columns, derives wind speed (`v*`) and
@@ -128,7 +130,11 @@ There is no class-based orchestrator — callers (see `scripts/example_barra2_dl
    returns the `GridNode`s around a point from two small NCSS box requests (the nodes
    always come from the server, never from arithmetic on a grid origin), and is the
    one place `mapping` reaches `download`, through a function-level import because
-   `download` imports `mapping`.
+   `download` imports `mapping`. `Polygon` and `read_polygon` hold a site boundary.
+
+6. **`project.py`** — the engine. `load_project` / `project_from_dict` turn a TOML project or a form's data into
+   validated `Settings` and `Site`s; `plan_site` lists a run's files without a request; `run_site` downloads, merges and
+   writes one site's output and run summary, and returns a `SiteResult` instead of raising. It downloads presets only.
 
 The notebook GUI is outside the package, in `scripts/gui/` (ADR-006), and needs the `gui` dependency group (ipywidgets,
 ipyleaflet, JupyterLab). `launch.py` copies the notebook, starts JupyterLab and imports no toolkit; `gui_app.py` is
@@ -137,7 +143,7 @@ jupytext source of the shipped `barra2_dl_gui.ipynb`, and a test fails if the tw
 GUI, and the GUI imports only `__all__` names and `globals` constants. It is linted, type-checked and covered like `src`,
 unlike the rest of `scripts/`. Its tests (`tests/test_gui.py`) use the fake NCSS server in `tests/fake_ncss.py`.
 
-End-to-end usage lives in `scripts/example_barra2_dl_csv.py` and `scripts/example_barra2_dl_netcdf.py` (each also as a
+The steps chained by hand are in `scripts/example_barra2_dl_csv.py` and `scripts/example_barra2_dl_netcdf.py` (each also as a
 Jupyter notebook of the same name, via jupytext `#%%` cell markers; keep each pair in step):
 build URLs → `download_multithread` into a cache dir → `merge_csvs_to_df` →
 `convert_wind_components` → write output CSV, or `to_dataset` → write netCDF. `docs/how-to-use.md` explains both.
