@@ -17,7 +17,7 @@ INTERFACES = [*GUI.glob('*.py'), *SRC.glob('cli.py')]
 # the interface layers, and the toolkits the gui dependency group brings
 INTERFACE_MODULES = ('gui_app', 'launch', 'barra2_dl.gui', 'barra2_dl.cli')
 TOOLKITS = ('ipywidgets', 'ipyleaflet', 'jupyterlab', 'IPython')
-MODULES = ['convert', 'download', 'globals', 'mapping', 'merge', 'project']
+MODULES = ['cli', 'convert', 'download', 'globals', 'mapping', 'merge', 'project']
 
 
 def _imports(path: Path) -> list[ast.Import | ast.ImportFrom]:
@@ -128,15 +128,15 @@ def _console_writes(path: Path) -> list[int]:
     return lines
 
 
-@pytest.mark.parametrize('path', sorted(SRC.glob('*.py')), ids=lambda path: path.name)
+@pytest.mark.parametrize('path', sorted({*SRC.glob('*.py')} - {*INTERFACES}), ids=lambda path: path.name)
 def test_library_modules_do_not_write_to_the_console(path: Path) -> None:
     """The library reports through logging, return values and callbacks, never print, stdout or stderr."""
     assert _console_writes(path) == []
 
 
-def test_interfaces_include_the_gui() -> None:
-    """The GUI files are found, so the check below can't pass by having nothing to check."""
-    assert {'gui_app.py', 'launch.py', 'barra2_dl_gui.py'} <= {path.name for path in INTERFACES}
+def test_interfaces_include_the_gui_and_cli() -> None:
+    """The interface files are found, so the check below can't pass by having nothing to check."""
+    assert {'gui_app.py', 'launch.py', 'barra2_dl_gui.py', 'cli.py'} <= {path.name for path in INTERFACES}
 
 
 @pytest.mark.parametrize('path', INTERFACES, ids=lambda path: path.name)
