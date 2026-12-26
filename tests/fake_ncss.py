@@ -43,7 +43,8 @@ class _Response:
 
 
 def _overlapping(axis: np.ndarray, spacing: float, low: float, high: float) -> np.ndarray:
-    return (axis - spacing / 2 <= high + EDGE) & (axis + spacing / 2 > low + EDGE)
+    overlaps: np.ndarray = (axis - spacing / 2 <= high + EDGE) & (axis + spacing / 2 > low + EDGE)
+    return overlaps
 
 
 @lru_cache(maxsize=8)

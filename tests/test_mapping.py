@@ -66,7 +66,8 @@ def _overlapping(axis: np.ndarray, spacing: float, low: float, high: float) -> n
 
     This is the behaviour pinned by tests/test_ncss_nodes.py.
     """
-    return (axis - spacing / 2 <= high + EDGE) & (axis + spacing / 2 > low + EDGE)
+    overlaps: np.ndarray = (axis - spacing / 2 <= high + EDGE) & (axis + spacing / 2 > low + EDGE)
+    return overlaps
 
 
 def _serve(url: str, folder: Path) -> _Response:
