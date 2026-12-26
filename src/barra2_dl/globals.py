@@ -29,8 +29,6 @@ __all__ = [
     'SiteStatus',
 ]
 
-# Todo from .mapping import LatLonBBox
-
 BARRA2_INDEX = [
     'time',
     'station',
@@ -151,12 +149,8 @@ BARRA2_NODE_SELECTIONS = ('nearest', 'average4', 'area', 'nodes')
 - `nearest`: the nearest node to the point.
 - `average4`: the average of the four nodes around the point.
 - `area`: every node in a box you give (netCDF only).
-- `nodes`: nodes you choose by their exact latitude and longitude (netCDF only).
+- `nodes`: nodes you choose by their exact latitude and longitude.
 """
-
-# How close, in degrees, a chosen node's latitude and longitude must be to a node of the grid to name it. Far below the
-# smallest spacing (0.04), so no two nodes are confused, and enough to forgive a value rounded by hand.
-_BARRA2_NODE_TOLERANCE = 1e-4
 
 # The share of a grid cell a boundary must cover for the node to be used, so a boundary that only touches a cell
 # edge does not use it

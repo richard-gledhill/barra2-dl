@@ -755,42 +755,6 @@ def _list_months(
     return pd.date_range(start=first_of_start_month, end=end_datetime, freq=freq).tolist()
 
 
-def _list_timestamp_range(
-    dataframe: pd.DataFrame,
-    timestamp_column: str,
-) -> list[pd.Timestamp]:
-    """Get a list containing the range between the first and last timestamp in the specified column of the DataFrame.
-
-    Args:
-        dataframe (pd.DataFrame): The DataFrame containing the timestamp column.
-        timestamp_column (str): The name of the timestamp column in the DataFrame.
-
-    Returns:
-        list: A list containing the first and last timestamp.
-
-    Raises:
-        ValueError: if timestamp_column does not exist.
-
-    Todo:
-        Not implemented function for only downloading new data based on existing time range.
-        Add valid csv file check for downloading files from last 3 months
-    """
-    if timestamp_column not in dataframe.columns:
-        raise ValueError(f'Column <{timestamp_column}> does not exist in the DataFrame.')
-
-    # Ensure the column is of datetime type
-    dataframe[timestamp_column] = pd.to_datetime(dataframe[timestamp_column])
-
-    # Sort the DataFrame by the timestamp column
-    dataframe = dataframe.sort_values(by=timestamp_column)
-
-    # Get the first and last timestamp
-    first_timestamp = dataframe[timestamp_column].iloc[0]
-    last_timestamp = dataframe[timestamp_column].iloc[-1]
-
-    return [first_timestamp, last_timestamp]
-
-
 def _fetch(urlfilename: URLFilenamePair, *, folder_path: str | Path, cancel: threading.Event | None) -> FileResult:
     """Download one file unless the run was cancelled, in which case say so without a request."""
     url, filename = urlfilename

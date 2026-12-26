@@ -19,13 +19,13 @@ import numpy as np
 import xarray as xr
 from numpy.typing import ArrayLike
 
-from barra2_dl.globals import _BARRA2_URL_FX_BBOX, BARRA2_DOMAINS, BARRA2_GRID_SPACING
+from barra2_dl.globals import _BARRA2_OVERLAP_MIN, _BARRA2_URL_FX_BBOX, BARRA2_DOMAINS, BARRA2_GRID_SPACING
 
 logger = logging.getLogger(__name__)
 logger.addHandler(logging.NullHandler())
 
 _MAX_VERTICES = 5000
-_USED = 1e-9  # a cell is used when the share of it inside the polygon is above this
+_MIN_RING_AREA = 1e-9  # square degrees; a ring smaller than this is a line
 _KM_PER_DEGREE = 6371.0088 * math.pi / 180
 
 __all__ = [
@@ -357,7 +357,7 @@ def polygon_nodes(
     found = []
     for i, lat in enumerate(lats):
         for j, lon in enumerate(lons):
-            if overlap[i, j] > _USED:
+            if overlap[i, j] > _BARRA2_OVERLAP_MIN:
                 km = float(distance_km(float(centre.lat), float(centre.lon), lat, lon))
                 node = GridNode(float(lat), float(lon), km, float(orogs[i, j]), float(land[i, j]))
                 found.append((node, float(overlap[i, j])))
@@ -751,7 +751,7 @@ def _check_rings(exterior: tuple[tuple[float, float], ...], holes: tuple[tuple[t
         label = 'The outline' if k == 0 else f'Hole {k}'
         if _rings_meet(ring, ring):
             raise BoundaryFileError(f'{label} crosses itself; redraw it so its edges do not cross.')
-        if abs(_signed_area(ring)) < _USED:
+        if abs(_signed_area(ring)) < _MIN_RING_AREA:
             raise BoundaryFileError(f'{label} has no area: its vertices lie on a line.')
         for other in range(k):
             if _rings_meet(ring, rings[other]):
