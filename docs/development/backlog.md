@@ -1,6 +1,8 @@
 # Backlog
 
-Deferred work and known bugs, not yet scheduled. Pick an item up by following the flow in
+Deferred work and known bugs, not yet scheduled. Work that has a
+[GitHub issue](https://github.com/richard-gledhill/barra2-dl/issues) is tracked there, not here: when an item gets an
+issue, keep the detail in the issue and remove it from this file. Pick an item up by following the flow in
 [README.md](README.md); remove it here when it ships. Known bugs are pinned by strict `xfail` tests, which will
 fail loudly once the bug is fixed, so remove the `xfail` in the same change.
 
@@ -44,9 +46,16 @@ fail loudly once the bug is fixed, so remove the `xfail` in the same change.
 
 ## Deferred features (from the RFC roadmap)
 
-- Command-line tool (`barra2-dl point …`, `barra2-dl run project.toml`), from the dropped RFC-004. The design notes
-  are in the roadmap's section 3.1: `argparse`, subcommands, `--dry-run` and exit codes. Build it on RFC-005's engine
-  (`run_site`, `load_project`) if users need headless or scheduled runs, for example on NCI Gadi.
+The detail is in the [roadmap](requirements/wind-engineering-roadmap-prd.md).
+
+- Export to wind-engineering software: Windographer, WAsP `.tab`, openWind, WindPRO (RFC-006,
+  [section 3.3](requirements/wind-engineering-roadmap-prd.md#33-export-to-wind-engineering-software)).
+- Derived variables: air density, shear, veer and hub-height speed
+  ([section 3.4](requirements/wind-engineering-roadmap-prd.md#34-derived-variables)).
+- Data-quality and summary report
+  ([section 3](requirements/wind-engineering-roadmap-prd.md#3-opportunities-ranked), item 9).
+
+The command-line tool is now [issue #191](https://github.com/richard-gledhill/barra2-dl/issues/191).
 
 ## Tooling and process (from the scratch-cookiecutter-uv template review)
 

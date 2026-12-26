@@ -1,7 +1,8 @@
 # barra2-dl
 
-A Python library that bulk-downloads BARRA2 point data from the Bureau of Meteorology's NCI THREDDS server, merges
-it and derives wind speed and direction for wind resource and energy assessment.
+A Python library that bulk-downloads BARRA2 data for a site (a point, chosen nodes, a box or a boundary) from the Bureau
+of Meteorology's NCI THREDDS server, merges it and derives wind speed and direction for wind resource and energy
+assessment.
 
 ## Language
 
@@ -35,7 +36,8 @@ _Avoid_: Column (that is the same data after download and merge)
 **Inventory** (`BARRA2_VARS`):
 The variables BARRA2 publishes for each domain and frequency, with their units and cell methods
 (`BARRA2_VAR_INFO`). Checked in as `barra2_dl/data/barra2_variables.csv` and rebuilt with
-`scripts/build_barra2_inventory.py`. A variable name not in it is rejected before download.
+`scripts/build_barra2_inventory.py`. `download.list_variables` lists and searches it. A variable name not in it is
+rejected before download.
 
 **Fixed field**:
 A time-invariant variable in the `fx` folder, such as `orog` (model surface altitude) or `sftlf` (land fraction).
@@ -90,7 +92,7 @@ _Avoid_: Grid data (a bounding-box download is a node selection: `average4` or `
 ### Processing
 
 **Cache folder**:
-The folder the per-variable-month CSVs are downloaded into. Existing files are skipped, so re-running a download
+The folder the per-variable-month files (netCDF4 or csv) are downloaded into. Existing files are skipped, so re-running a download
 resumes.
 _Avoid_: Output folder (the merged result is written elsewhere)
 
@@ -135,7 +137,8 @@ The xarray form of the merged data, from `merge.merge_netcdf_to_dataset` (netCDF
 (a csv DataFrame), written with `to_netcdf()`: wind quantities on a `height`
 dimension, units and cell methods as attributes, the node altitude and provenance as global attributes. One file per
 site, named `<prefix>_<domain>_<freq>_<selection>_<start>_<end>.nc`.
-_Avoid_: Treating a Dataset as a grid (a gridded download is not implemented)
+An `area` Dataset also has `lat` and `lon` dimensions.
+_Avoid_: Treating every Dataset as a grid (only an `area` download is one)
 
 **Project file**:
 A TOML file with a `[settings]` table and one `[[site]]` per mast, point or area, read by `project.load_project` into
@@ -144,8 +147,9 @@ A TOML file with a `[settings]` table and one `[[site]]` per mast, point or area
 _Avoid_: Config file (it holds the sites too)
 
 **Site**:
-One place to get data for, named (the name is the filename prefix) with a point or a box, and any settings it overrides.
-A point is a nearest-node or four-node-average download; a box is an area download.
+One place to get data for, named (the name is the filename prefix) with a point, a box or a boundary, and any settings it
+overrides. A point is a nearest-node or four-node-average download, or a `nodes` download if it has chosen nodes; a box or
+a boundary is an `area` download.
 _Avoid_: Mast (a mast is one kind of site)
 
 **GUI notebook** (`scripts/gui/`):

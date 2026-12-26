@@ -15,6 +15,7 @@ the published part of `docs/`, one level up.
 | [`adr/`](adr/README.md) | Architecture decision records, `ADR-NNN-title.md`, sequential, never deleted. |
 | [`architecture/`](architecture/README.md) | Overview, diagrams, data model. |
 | [`testing/`](testing/README.md) | Test strategy and known gaps. |
+| [`references/`](references/README.md) | External material the project relies on. |
 | [`research/`](research/README.md) | Time-boxed research notes that inform a decision, with sources and recommendations. |
 
 `requirements/`, `rfcs/` and `adr/` each hold a template to copy: `PRD-template.md`, `RFC-000-template.md` and

@@ -5,13 +5,16 @@
 We use [uv](https://github.com/astral-sh/uv) to manage the dependencies.
 You need the version set by `required-version` in `pyproject.toml`, or newer.
 
-To install them you would need to run `sync` command:
+To install them, and the pre-commit hooks:
 
 ```bash
-uv sync --all-groups
+make install
 ```
 
-To run a command inside the `virtualenv` prefix it with `uv run`, e.g. `uv run pytest`.
+Without `make`, run `uv sync --group gui` and `uv run pre-commit install`.
+
+To run a command inside the `virtualenv` prefix it with `uv run`, e.g. `uv run pytest`. The commands below leave the
+prefix out.
 
 ## One magic command
 
@@ -68,7 +71,7 @@ What the point of this method?
    The `Branch naming` workflow checks this on every pull request (Dependabot branches are exempt)
 3. Then create a pull request to `main` branch
 4. We use `git tag`s and GitHub releases to make releases, so we can track what has changed
-   since the latest release. Publishing a release also deploys the documentation site
+   since the latest release. Publishing a release also deploys the documentation site and publishes the package to PyPI
 
 So, this way we achieve an easy and scalable development process
 which frees us from merging hell and long-living branches.
@@ -81,7 +84,7 @@ Before submitting your code please do the following steps:
 
 1. Run `pytest` to make sure everything was working before
 2. Add any changes you want
-3. Add tests for the new changes
+3. Add tests for the new changes. The tests run offline; set `BARRA2_LIVE=1` to also run those that use the real server
 4. Edit documentation if you have changed something significant
 5. Write [Conventional Commits](https://www.conventionalcommits.org/) messages
    (e.g. `fix: ...`, `feat: ...`, `docs: ...`). Do not edit `CHANGELOG.md` by hand:

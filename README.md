@@ -10,9 +10,10 @@ A tool for downloading BARRA version 2 (BARRA2) atmospheric reanalysis data.
 
 ## Background
 
-barra2-dl is a Python package to bulk download data from
-BARRA2 reanalysis data for a specific latitude and longitude. It is for use in
-wind resource and energy assessments, but can be used to download other data from BARRA2.
+barra2-dl is a Python package that downloads data from BARRA2, the Australian Bureau of Meteorology's higher
+resolution regional atmospheric reanalysis. It is primarily designed to support wind resource and energy assessment. It
+downloads one or many sites from a notebook GUI, a project file or your own Python code, and writes csv or netCDF
+files ready for analysis. It can download other BARRA2 variables too.
 
 > BARRA2 provides the Bureau's higher resolution regional atmospheric reanalysis
 > over Australia and surrounding regions, spanning 1979-present day time period.
@@ -37,17 +38,11 @@ wind resource and energy assessments, but can be used to download other data fro
 
 Source: https://thredds.nci.org.au/thredds/fileServer/ob53/BARRA2/README.txt
 
-Data from BARRA2 can be downloaded in netCDF or CSV format from the NCI THREDDS server
-using the NetCDF Subset Service for Grids / Grids As Points.
+The NCI THREDDS server holds each BARRA2 variable in its own folder, with one file per month, so a long series for one
+site takes many requests. barra2-dl makes those requests through the server's NetCDF Subset Service, for your site only,
+and merges the results.
 
-However, BARRA2 is structured with data for each variable saved in separate folders with separate files for each month.
-Therefore, for the purpose of downloading a subset of variables for a specific location,
-a recursive web request is required using the NetcdfSubset Data Access to get subsetted data.
-
-This package and its example scripts download point data as csv, relevant to wind farm resource analysis for
-specific locations and time periods, and can write the result as csv or netCDF.
-
-The following links provide an example of the urls:
+These are examples of the urls it requests:
 
 >Example URL for NetCDF grid files for ua50m wind speed:
 > https://thredds.nci.org.au/thredds/ncss/grid/ob53/output/reanalysis/AUS-11/BOM/ERA5/historical/hres/BARRA-R2/v1/1hr/ua50m/latest/ua50m_AUS-11_ERA5_historical_hres_BOM_BARRA-R2_v1_1hr_197901-197901.nc?var=ua50m&north=-36&west=140&east=141&south=-37&horizStride=1&time_start=1979-01-01T00:00:00Z&time_end=1979-01-31T23:00:00Z&&&accept=netcdf3
@@ -58,53 +53,41 @@ The following links provide an example of the urls:
 Reference for downloading from thredds is provided here:
 https://opus.nci.org.au/display/DAE/examples-thredds
 
-For a full list of BARRA2 variables refer to the BARRA2 FAQ:
-https://opus.nci.org.au/pages/viewpage.action?pageId=264241306
-
-Refer to BARRA2 documentation for further details:
+To see the variables barra2-dl can download, use
+[`download.list_variables`](https://richard-gledhill.github.io/barra2-dl/how-to-use/#finding-variables). Which datasets
+are covered, and the known problems in the data, are on the
+[BARRA2 data](https://richard-gledhill.github.io/barra2-dl/barra2-data/) page. The Bureau's own documentation is at
 https://opus.nci.org.au/pages/viewpage.action?pageId=264241166
 
 
 ## Features
 
-- Point data download to closest node from BARRA2 AUS-11 (BARRA-R2) and AUST-04 (BARRA-C2) reanalysis data,
-  1-hourly by default, and 20-minute on AUST-04
-- Node selection: the nearest node, an inverse-distance average of the four nodes around the point (with the four node
-  series written too), nodes you choose by their exact latitude and longitude after a `nearest_nodes` lookup (with an
-  optional mean), or every node in an area or under a site boundary read from GeoJSON or KML, with an optional
-  area-weighted site mean (netCDF only)
-- Wind at 10, 50, 100, 150, 200, 250 and 1500 m; the 10 m wind (`uas`/`vas`) is output as `ua10m`/`va10m` so every
-  height is named alike
-- Variable presets for wind energy assessment: `wind`, `wind+density` (the default: winds plus pressure,
-  temperature and humidity for air density), `wind+stability`, `extremes`, `environment` and `site`
-- Variable names are checked against the BARRA2 inventory before anything is downloaded, and
-  `download.list_variables` lists, searches and exports them
-- The node altitude (`orog`) comes with every point download; land fraction (`sftlf`) on request
-- Parallel, resumable download: files already in the cache folder are skipped
-- Merge the downloaded csv files into one DataFrame, and derive wind speed and direction from the u/v components
-- netCDF output: download netCDF4 (`fileout_type='netcdf4'`) and `merge.merge_netcdf_to_dataset` gives a CF-style
-  xarray Dataset with a `height` dimension, units, the dataset version and the node altitude, ready for
-  `to_netcdf()`; `merge.to_dataset` does the same from csv files; `merge.write_csv` writes the Dataset as csv with a metadata header, and `merge.write_df_csv` does the same for the
-  csv route's converted frame (`merge.read_csv` reads either back); a cached file that doesn't match the request stops a re-run with `CacheMismatchError`;
-  timestamps are kept as served ([how to use](https://richard-gledhill.github.io/barra2-dl/how-to-use/))
-- Project file and engine: `project.load_project` reads a TOML project of sites, `project.run_site` downloads, merges and
-  writes each site's output with a run summary; downloads retry, report each file, and take progress and cancel
-- Optional unit conversion: K to °C, Pa to hPa, precipitation flux to mm/h
-- Fully typed with annotations and checked with mypy, [PEP561 compatible](https://www.python.org/dev/peps/pep-0561/)
+- **Data:** AUS-11 (BARRA-R2, about 11 km) at `1hr`, and AUST-04 (BARRA-C2, about 4 km) at `1hr` and `20min`. Wind at
+  10, 50, 100, 150, 200, 250 and 1500 m, and every other variable BARRA2 publishes at those frequencies
+- **Three ways to run it:** a notebook GUI with a map, a project file listing your sites, or Python functions for each
+  step
+- **Presets:** `wind`, `wind+density` (the default: winds plus pressure, temperature and humidity for air density),
+  `wind+stability`, `extremes`, `environment` and `site`. `download.list_variables` lists, searches and exports the
+  variables, and a mistyped name is refused with close matches before anything is downloaded
+- **Choice of nodes:** the nearest grid node, an inverse-distance average of the four around the site, nodes you choose,
+  or every node in a box or under a site boundary read from GeoJSON or KML
+- **Outputs:** csv with a metadata header, or CF-style netCDF, with wind speed and direction derived from the `ua` and
+  `va` components, and the node's position, its altitude and the dataset version recorded
+- **Downloads that resume:** files run in parallel and are retried, files already in the cache are skipped, and a cached
+  file that belongs to another location stops the run
+- **A run summary** for each site, listing every file and any missing months
+- **For use in other software:** typed, reports by logging only, with progress and cancel callbacks and a
+  [declared public API](https://richard-gledhill.github.io/barra2-dl/modules/)
 
 ## Installation
 
-barra2-dl is not published on PyPI yet (the first release is next, see the roadmap). Clone or install it from
-GitHub
-(Python 3.12 or later):
-
-### pip
+You need Python 3.12 or later. barra2-dl is targeting release on PyPI from version 0.7.0:
 
 ```bash
-pip install git+https://github.com/richard-gledhill/barra2-dl.git
+pip install barra2-dl
 ```
-If you run this command outside of a virtual environment (.venv), it will install the package globally into your
-system's default Python environment. We recommend installing into a virtual environment and not your global python install.
+
+Install it into a virtual environment rather than your system's Python:
 
 ```bash
 # 1. Create the virtual environment (named .venv)
@@ -118,14 +101,21 @@ python -m venv .venv
 # On macOS / Linux:
 source .venv/bin/activate
 
-# 3. Now run your install inside the virtual environment
+# 3. Install
+pip install barra2-dl
+```
+
+For the latest code on `main`, and before it is released on PyPI install from the GitHub repository:
+
+```bash
 pip install git+https://github.com/richard-gledhill/barra2-dl.git
 ```
 
 ### Notebook GUI
 
-To choose sites on a map instead of writing code, run the notebook GUI. It is not part of the installed package: it runs
-from a clone of the repository with [uv](https://docs.astral.sh/uv/), and adds JupyterLab, about 140 MB:
+To select sites on a map instead of writing code for downloading data, run the notebook GUI. It is not part of the
+installed package: it runs from a clone of the repository with [uv](https://docs.astral.sh/uv/), and adds JupyterLab,
+about 140 MB:
 
 ```bash
 git clone https://github.com/richard-gledhill/barra2-dl.git
@@ -136,12 +126,9 @@ uv run --group gui python scripts/gui/launch.py
 The last line copies the notebook into `./barra2-dl-gui` (or a folder you name after it), never overwriting your copy
 (`--reset` replaces it), and opens JupyterLab on it. The cache, the output and `last_session.json` go in that folder. The [GUI guide](https://richard-gledhill.github.io/barra2-dl/gui/) describes the form, the map and the run summary.
 
-The proposal for a GUI was raised by [atl3b](https://github.com/atl3b)
-in [issue #59](https://github.com/richard-gledhill/barra2-dl/issues/59).
-
 ### Development
 
-Or clone the repository for direct access to the code and/or development (uses [uv](https://docs.astral.sh/uv/)):
+To work on the code, clone the repository and install everything with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 git clone https://github.com/richard-gledhill/barra2-dl.git
@@ -149,85 +136,66 @@ cd barra2-dl
 uv sync --group gui
 ```
 
+See [Contributing](#contributing) for more details.
+
 ## Example
 
-The following example shows how to download data for a single point:
+Sites and settings may also be listed in a project file, `project.toml`:
+
+```toml
+[settings]
+start = "2023-01-01"
+end = "2023-03-31"
+domain = "AUS-11"          # or "AUST-04"
+freq = "1hr"               # or "20min" on AUST-04, with the "wind" preset
+preset = "wind+density"
+format = "csv"             # or "netcdf"
+
+[[site]]
+name = "mast-north"        # becomes the start of the filenames
+lat = -23.55
+lon = 133.40
+
+[[site]]
+name = "mast-south"
+lat = -23.75
+lon = 133.40
+node_selection = "average4"   # the four nodes around the site, averaged
+```
+
+Then run every site:
 
 ```python
 import logging
-import sys
-from datetime import datetime
-from pathlib import Path
 
 import barra2_dl
-from barra2_dl.globals import BARRA2_INDEX, BARRA2_PRESET_DEFAULT, BARRA2_URL
-from barra2_dl.mapping import LatLonPoint
 
-# the library only logs; this shows its progress messages
-logging.basicConfig(stream=sys.stdout, format='%(message)s')
-logging.getLogger('barra2_dl').setLevel(logging.INFO)
+logging.basicConfig(level=logging.INFO, format='%(message)s')  # show progress; the library only logs
 
-cache_dir = Path('cache')
-cache_dir.mkdir(exist_ok=True)  # the download folder must already exist
-
-# 1. Choose the variables with a preset; wind+density is the default
-barra2_vars = barra2_dl.download.preset_variables(BARRA2_PRESET_DEFAULT, domain='AUS-11', freq='1hr')
-
-# 2. Build one (url, filename) pair per variable per month, plus one for the node altitude (orog)
-urlfilenames = barra2_dl.download.point_data_urlfilenames(
-    barra2_url=BARRA2_URL,
-    barra2_vars=barra2_vars,
-    latitude=-23.5527472,
-    longitude=133.3961111,
-    start_datetime=datetime(2023, 1, 1),
-    end_datetime=datetime(2023, 3, 31),
-    fileout_prefix='Demo',
-    domain='AUS-11',  # or 'AUST-04'
-    freq='1hr',  # or '20min' on AUST-04
-)
-
-# 3. Download the csv files into the cache folder (files already there are skipped)
-results = barra2_dl.download.download_multithread(urlfilenames, cache_dir)
-for result in results:
-    if result.status == 'failed':  # failures are returned, not raised
-        print(result.filename, result.error)
-
-# 4. Merge the time series into one DataFrame; the node altitude is read separately
-df_merged = barra2_dl.merge.merge_csvs_to_df(
-    filein_folder=str(cache_dir),
-    filename_pattern='Demo_AUS-11_1hr_*.csv',
-    index_for_join=BARRA2_INDEX,
-)
-node_fields = barra2_dl.merge.read_fixed_fields(str(cache_dir), 'Demo_AUS-11_fx_*.csv')  # {'orog[unit="m"]': ...}
-
-# 5. Add wind speed (v*) and meteorological direction (v*_phi_met) columns from ua*/va*, and optionally convert units
-df_converted = barra2_dl.convert.convert_wind_components(df_merged)
-df_converted = barra2_dl.convert.convert_units(df_converted)
-
-# 6. Optionally write a netCDF file from the csv data
-node_altitude = node_fields['orog[unit="m"]']
-ds = barra2_dl.merge.to_dataset(
-    df_converted, domain='AUS-11', freq='1hr', requested=LatLonPoint(-23.5527472, 133.3961111), orog=node_altitude
-)
-ds.to_netcdf(Path('Demo_AUS-11_1hr_nearest_20230101_20230331.nc'))
+project = barra2_dl.project.load_project('project.toml')
+for site in project.sites:
+    result = barra2_dl.project.run_site(site, project.settings)
+    print(result.site, result.status, result.missing, result.outputs)
 ```
 
-To go straight to netCDF, download with `fileout_type='netcdf4'` in step 2 and use `merge_netcdf_to_dataset` in place
-of steps 4 to 6; it is smaller, quicker and carries the dataset version. See the how-to guide below.
+The results go in `output/` and the downloaded files in `cache/`, both beside the project file. Run it again to carry on
+after an interruption: files already downloaded are skipped.
 
-Presets are defined at 1-hourly data. At AUST-04 20-minute data use the `wind` preset: pressure and humidity
-aren't published every 20 minutes, so `wind+density` raises an error rather than downloading part of it.
-
-Cache files are named `<prefix>_<domain>_<freq>_<var>_<start>_<end>.csv`, so runs for different domains or
-frequencies can share a cache folder.
-
-For the DataFrame, csv and netCDF outputs and the timestamp convention, see the [how-to guide](https://richard-gledhill.github.io/barra2-dl/how-to-use/). Runnable examples, as scripts and Jupyter notebooks, are in `scripts/`: `example_barra2_dl_csv` and `example_barra2_dl_netcdf`.
+A project downloads a preset. To choose your own variables, or work with the data in pandas or xarray, call the steps
+yourself: see the [how-to guide](https://richard-gledhill.github.io/barra2-dl/how-to-use/#step-by-step-in-python).
+Runnable examples, as scripts and Jupyter notebooks, are in
+[`scripts/`](https://github.com/richard-gledhill/barra2-dl/tree/main/scripts), and every project-file key is in the
+[project-file reference](https://richard-gledhill.github.io/barra2-dl/project-file/).
 
 ## License
 
-The code is released under the [MIT licence](https://github.com/richard-gledhill/barra2-dl/blob/main/LICENSE). Releases up to and including v0.4.0 were published under CC-BY-4.0 and remain available under that licence.
+The code is released under the [MIT licence](https://github.com/richard-gledhill/barra2-dl/blob/main/LICENSE). Releases
+up to and including v0.4.0 were published under CC-BY-4.0 and remain available under that licence.
 
-The BARRA2 data is not covered by the MIT licence. It is provided by the Bureau of Meteorology under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/), so attribute the Bureau of Meteorology when you use or share it. The variable inventory shipped in the package (`src/barra2_dl/data/barra2_variables.csv`) is compiled from the Bureau of Meteorology and NCI metadata for that data.
+The BARRA2 data is not covered by the MIT licence. It is provided by the Bureau of Meteorology under
+[CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/), so attribute the Bureau of Meteorology when you use or share
+it. The variable inventory shipped in the package (`src/barra2_dl/data/barra2_variables.csv`) is compiled from the
+Bureau of Meteorology and NCI metadata for that data.
 
 
 ## Citation
@@ -243,27 +211,10 @@ If you use BARRA2 data, cite both of these (see
 
 ## Roadmap
 
-Implemented: AUS-11 at `1hr` and AUST-04 at `1hr` and `20min`; wind variables at 10 to 1500 m; variable presets and
-the checked variable inventory; the node altitude (`orog`); csv and netCDF output; the nearest node, a four-node
-average and an area download.
-
-The work is planned as a series of requirements documents (RFCs), set out in the
-[roadmap](https://github.com/richard-gledhill/barra2-dl/blob/main/docs/development/requirements/wind-engineering-roadmap-prd.md#4-rfc-roadmap). In delivery order:
-
-| Order | Work | Status |
-|---|---|---|
-| 1 | [Fix the wind variable table](https://github.com/richard-gledhill/barra2-dl/blob/main/docs/development/requirements/wind-variables-bugfix-prd.md): real variables, heights, `ua10m`/`va10m` aliases | Done |
-| 2 | [Parameter review](https://github.com/richard-gledhill/barra2-dl/blob/main/docs/development/requirements/parameter-review-prd.md): presets, variable inventory, node altitude, unit conversion | Done |
-| 3 | [netCDF output, node averaging and area download](https://github.com/richard-gledhill/barra2-dl/blob/main/docs/development/requirements/netcdf-output-prd.md): a CF-style xarray Dataset from netCDF4 downloads or csv, with the nearest node, a four-node average and a `(time, lat, lon)` area download | Done |
-| 4 | [GUI](https://github.com/richard-gledhill/barra2-dl/blob/main/docs/development/requirements/gui-prd.md): a download engine with retries, a run summary and a multi-site project file, then a graphical app on top | Done |
-| 5 | Relicensing the code to MIT prior to any PyPI release | Done (0.5.0) |
-| 6 | First PyPI release | Next |
-| 7 | Export to wind-engineering software (Windographer, WAsP `.tab`, openWind, WindPRO) | TBC |
-
-Also under consideration, not yet scheduled (see the roadmap above and the [backlog](https://github.com/richard-gledhill/barra2-dl/blob/main/docs/development/backlog.md)): a command-line tool, derived variables
-(air density, shear, veer, hub-height speed), a data-quality summary report, and downloading only new data.
-barra2-dl covers AUS-11 and AUST-04, not the AUS-22 ensemble or daily and monthly data. See
-[BARRA2 data](https://richard-gledhill.github.io/barra2-dl/barra2-data/) for full coverage and known problems in the data.
+Planned work, bugs and requests are tracked as [GitHub issues](https://github.com/richard-gledhill/barra2-dl/issues);
+please add yours there. Ideas under consideration, not yet scheduled, are in the
+[backlog](https://github.com/richard-gledhill/barra2-dl/blob/main/docs/development/backlog.md). For what each release
+changed, see the [changelog](https://richard-gledhill.github.io/barra2-dl/changelog/).
 
 ## Contributing
 Refer to [Contributing.md](https://github.com/richard-gledhill/barra2-dl/blob/main/CONTRIBUTING.md)
@@ -280,3 +231,5 @@ in [issue #59](https://github.com/richard-gledhill/barra2-dl/issues/59).
 
 This project was originally generated with [`wemake-python-package`](https://github.com/wemake-services/wemake-python-package).
 Refactored after 0.3.0 to uv based on  [`osprey-oss/cookiecutter-uv`](https://github.com/osprey-oss/cookiecutter-uv).
+Updated repo architecture after 0.6.0 based on
+[richard-gledhill/python-uv-template](https://github.com/richard-gledhill/python-uv-template).
