@@ -436,19 +436,22 @@ def test_point_data_urlfilenames_unknown_variable() -> None:
             'AUS-11',
             '1hr',
             'Not available at AUS-11 1hr: ua120m. Close matches: ua120m -> ua10m, ua250m, ua200m, ua150m, ua100m. '
-            "See list_variables('AUS-11', '1hr').",
+            "See list_variables('AUS-11', '1hr'). "
+            'If BARRA2 added it recently, inventory_changes() compares this list with the server.',
         ),
         (
             ['notavar'],
             'AUS-11',
             '1hr',
-            "Not available at AUS-11 1hr: notavar. See list_variables('AUS-11', '1hr').",
+            "Not available at AUS-11 1hr: notavar. See list_variables('AUS-11', '1hr'). "
+            'If BARRA2 added it recently, inventory_changes() compares this list with the server.',
         ),
         (
             ['ps'],
             'AUST-04',
             '20min',
-            "Not available at AUST-04 20min: ps. Available at 1hr: ps. See list_variables('AUST-04', '20min').",
+            "Not available at AUST-04 20min: ps. Available at 1hr: ps. See list_variables('AUST-04', '20min'). "
+            'If BARRA2 added it recently, inventory_changes() compares this list with the server.',
         ),
     ],
 )
@@ -527,20 +530,6 @@ def test_point_data_urlfilenames_fixed_field_url_has_no_time_range() -> None:
         'BARRA-C2/v1/fx/orog/latest/orog_AUST-04_ERA5_historical_hres_BOM_BARRA-C2_v1.nc'
         '?var=orog&latitude=-33.88&longitude=151.18&accept=csv_file'
     )
-
-
-@live_network
-@pytest.mark.parametrize(('domain', 'freq'), [*DOMAIN_FREQS, *((d, BARRA2_FIXED_FREQ) for d in BARRA2_DOMAINS)])
-def test_inventory_matches_server(domain: str, freq: str) -> None:
-    """The checked-in inventory lists the same variables as the THREDDS catalogue (rebuild it if this fails)."""
-    url = (
-        f'https://thredds.nci.org.au/thredds/catalog/ob53/output/reanalysis/{domain}/BOM/ERA5/historical/hres/'
-        f'{BARRA2_DOMAINS[domain]}/v1/{freq}/catalog.xml'
-    )
-    titles = re.findall(r'xlink:title="([^"]+)"', requests.get(url, timeout=120).text)
-    served = {t for t in titles if re.fullmatch(r'[A-Za-z0-9]+', t) and t not in {'Licence', 'Readme'}}
-
-    assert served == BARRA2_VARS[(domain, freq)]
 
 
 @live_network
@@ -1028,6 +1017,81 @@ def test_list_variables_returns_a_new_frame() -> None:
 
     assert BARRA2_VAR_INFO[key]['units'] == units
     assert barra2_dl.download.list_variables().loc[0, 'units'] == units
+
+
+# endregion
+
+
+# region inventory_changes
+CATALOGUE_LINK = '<catalogRef xlink:title="{}" xlink:href="x"/>'
+
+
+def _serve_catalogues(monkeypatch: pytest.MonkeyPatch, served: dict[tuple[str, str], set[str]]) -> list[str]:
+    """Serve a catalogue of each (domain, freq), with the licence and readme entries; the list collects the urls."""
+    requested: list[str] = []
+
+    def _get(url: str, **_kwargs: object) -> _FakeResponse:
+        requested.append(url)
+        found = re.search(r'/reanalysis/([^/]+)/.*/v1/([^/]+)/catalog\.xml$', url)
+        assert found
+        titles = [*served[(found.group(1), found.group(2))], 'Licence', 'Readme', 'Licence for BARRA2']
+        return _FakeResponse(200, ''.join(CATALOGUE_LINK.format(title) for title in titles).encode())
+
+    monkeypatch.setattr(barra2_dl.download.requests, 'get', _get)
+    return requested
+
+
+def test_inventory_changes_is_empty_when_the_lists_match(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The server serving exactly the installed list gives no changes, from one catalogue per domain and frequency."""
+    requested = _serve_catalogues(monkeypatch, {key: set(names) for key, names in BARRA2_VARS.items()})
+
+    assert barra2_dl.download.inventory_changes() == []
+    assert len(requested) == len(BARRA2_VARS) == len(DOMAIN_FREQS) + len(BARRA2_DOMAINS)
+    assert requested[0].startswith('https://thredds.nci.org.au/thredds/catalog/ob53/output/reanalysis/')
+
+
+def test_inventory_changes_reports_added_and_removed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the domain and frequency that differ are reported, with both directions, and the installed list is kept."""
+    before = {key: set(names) for key, names in BARRA2_VARS.items()}
+    served = {key: set(names) for key, names in BARRA2_VARS.items()}
+    served[('AUS-11', '1hr')] = (served[('AUS-11', '1hr')] - {'ua50m'}) | {'zz9', 'newvar'}
+    served[('AUST-04', BARRA2_FIXED_FREQ)] |= {'newfixed'}
+    _serve_catalogues(monkeypatch, served)
+
+    changes = barra2_dl.download.inventory_changes()
+
+    assert sorted(map(str, changes)) == [
+        'AUS-11 1hr: added newvar, zz9; removed ua50m',
+        'AUST-04 fx: added newfixed',
+    ]
+    assert before == BARRA2_VARS
+
+
+@pytest.mark.parametrize(
+    ('reply', 'message'),
+    [
+        (requests.ConnectionError('offline'), 'Could not reach the BARRA2 catalogue'),
+        (_FakeResponse(503, b'busy'), 'Status code: 503'),
+        (_FakeResponse(200, CATALOGUE_LINK.format('Licence').encode()), 'lists no variables'),
+    ],
+    ids=['unreachable', 'status', 'empty'],
+)
+def test_inventory_changes_raises_when_the_server_list_cannot_be_read(
+    reply: _FakeResponse | Exception, message: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A server fault is reported as one, not as every variable having been removed."""
+    _script_get(monkeypatch, [reply])
+
+    with pytest.raises(barra2_dl.download.InventoryCheckError, match=message):
+        barra2_dl.download.inventory_changes()
+
+
+@live_network
+def test_inventory_matches_server() -> None:
+    """The checked-in inventory lists the same variables as the THREDDS catalogue. The scheduled workflow runs this."""
+    changes = '\n'.join(map(str, barra2_dl.download.inventory_changes()))
+
+    assert not changes, f'Run scripts/build_barra2_inventory.py and review the diff. BARRA2 has changed:\n{changes}'
 
 
 # endregion

@@ -17,6 +17,7 @@ from pathlib import Path
 
 import requests
 
+from barra2_dl.download import _server_variables
 from barra2_dl.globals import BARRA2_DOMAINS, BARRA2_FREQS
 
 THREDDS = 'https://thredds.nci.org.au/thredds'
@@ -24,14 +25,6 @@ PATH = 'ob53/output/reanalysis/{domain}/BOM/ERA5/historical/hres/{model}/v1/{fre
 OUT = Path(__file__).resolve().parents[1] / 'src' / 'barra2_dl' / 'data' / 'barra2_variables.csv'
 SAMPLE_MONTH = '202001-202001'  # any month present for every variable; only the attributes are read
 WORKERS = 4  # polite load on the shared NCI server
-
-
-def list_variables(domain: str, model: str, freq: str) -> list[str]:
-    """Return the variable folders in one domain/frequency catalogue."""
-    url = f'{THREDDS}/catalog/{PATH.format(domain=domain, model=model, freq=freq)}/catalog.xml'
-    titles = re.findall(r'xlink:title="([^"]+)"', requests.get(url, timeout=60).text)
-    # the catalogue also lists licence/readme entries, whose titles contain spaces or capitals
-    return sorted(t for t in titles if re.fullmatch(r'[A-Za-z0-9]+', t) and t not in {'Licence', 'Readme'})
 
 
 def variable_info(domain: str, model: str, freq: str, var: str) -> dict[str, str]:
@@ -57,7 +50,7 @@ def main() -> int:
     jobs = []
     for domain, model in BARRA2_DOMAINS.items():
         for freq in [*BARRA2_FREQS[domain], 'fx']:
-            names = list_variables(domain, model, freq)
+            names = sorted(_server_variables(domain, freq))
             print(f'{domain} {freq}: {len(names)} variables')
             jobs += [(domain, model, freq, var) for var in names]
 

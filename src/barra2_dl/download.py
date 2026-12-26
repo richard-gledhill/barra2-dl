@@ -45,12 +45,15 @@ logger.addHandler(logging.NullHandler())
 __all__ = [
     'CacheMismatchError',
     'FileResult',
+    'InventoryChange',
+    'InventoryCheckError',
     'ProgressCallback',
     'area_data_urlfilenames',
     'cache_problems',
     'default_workers',
     'download_multithread',
     'download_serial',
+    'inventory_changes',
     'list_variables',
     'nodes_data_urlfilenames',
     'point_data_urlfilenames',
@@ -82,6 +85,32 @@ class FileResult:
 
 
 type ProgressCallback = Callable[[int, int, FileResult], None]
+
+
+@dataclass(frozen=True)
+class InventoryChange:
+    """How the server's variables differ from the installed list, for one domain and frequency ('fx': fixed fields).
+
+    Attributes:
+        domain: BARRA2 domain, a key of BARRA2_DOMAINS.
+        freq: BARRA2 frequency, or 'fx' for the fixed fields.
+        added: Variables on the server that this version doesn't list, sorted.
+        removed: Variables this version lists that are no longer on the server, sorted.
+    """
+
+    domain: str
+    freq: str
+    added: list[str]
+    removed: list[str]
+
+    def __str__(self) -> str:
+        """Format as '<domain> <freq>: added <names>; removed <names>'."""
+        parts = [
+            f'{verb} {", ".join(names)}' for verb, names in (('added', self.added), ('removed', self.removed)) if names
+        ]
+        return f'{self.domain} {self.freq}: {"; ".join(parts)}'
+
+
 # endregion
 
 
@@ -101,6 +130,10 @@ class CacheMismatchError(ValueError):
             f"Cached files don't match the request:\n{listing}\n"
             f'Rename the site (the filename prefix) or delete these files from {folder_path}, then run again.'
         )
+
+
+class InventoryCheckError(RuntimeError):
+    """The server's variable list could not be read, so it can't be compared with the installed one."""
 
 
 # endregion
@@ -448,6 +481,28 @@ def list_variables(
     return table.reset_index(drop=True)
 
 
+def inventory_changes() -> list[InventoryChange]:
+    """Compare the variables BARRA2 serves now with the list this version of barra2-dl was built with.
+
+    One small request is made to the THREDDS catalogue for each domain and frequency in BARRA2_FREQS, and for each
+    domain's fixed fields. It only reports: the installed list (BARRA2_VARS) doesn't change, and an added variable can
+    be downloaded once a barra2-dl release lists it. Nothing else in the library calls this. Only names are
+    compared, not units or descriptions.
+
+    Returns:
+        list[InventoryChange]: One entry per domain and frequency that differs, empty if the list is up to date.
+
+    Raises:
+        InventoryCheckError: If the server can't be reached or a catalogue lists no variables.
+    """
+    changes = []
+    for (domain, freq), listed in BARRA2_VARS.items():
+        served = _server_variables(domain, freq)
+        if served != listed:
+            changes.append(InventoryChange(domain, freq, sorted(served - listed), sorted(listed - served)))
+    return changes
+
+
 def resolve_variable_versions(
     barra2_vars: list,
     domain: str = 'AUS-11',
@@ -700,6 +755,7 @@ def _check_variables(variables: list[str], domain: str, freq: str) -> None:
     # a variable that only needs another frequency isn't a typo, so no other name is suggested for it
     message += _suggest_variables([var for var in unknown if var not in at_hourly], domain, freq)
     message += f" See list_variables('{domain}', '{freq}')."
+    message += ' If BARRA2 added it recently, inventory_changes() compares this list with the server.'
     logger.error(message)
     raise ValueError(message)
 
@@ -712,6 +768,26 @@ def _suggest_variables(unknown: list[str], domain: str, freq: str) -> str:
     matches = {var: difflib.get_close_matches(var, names, n=5) for var in unknown}
     listing = '; '.join(f'{var} -> {", ".join(close)}' for var, close in matches.items() if close)
     return f' Close matches: {listing}.' if listing else ''
+
+
+def _server_variables(domain: str, freq: str) -> set[str]:
+    """Return the variables in the THREDDS catalogue of one domain and frequency ('fx' for the fixed fields)."""
+    folder = BARRA2_URL.split('/{var}/', 1)[0].replace('/ncss/grid/', '/catalog/')
+    url = folder.format(domain=domain, model=BARRA2_DOMAINS[domain], freq=freq) + '/catalog.xml'
+    try:
+        response = requests.get(url, timeout=60)
+    except requests.RequestException as error:
+        raise InventoryCheckError(f'Could not reach the BARRA2 catalogue of {domain} {freq}: {error}') from error
+    if response.status_code != 200:
+        raise InventoryCheckError(
+            f'Could not read the BARRA2 catalogue of {domain} {freq}. Status code: {response.status_code}'
+        )
+    # the catalogue also lists licence and readme entries
+    titles = re.findall(r'xlink:title="([A-Za-z0-9]+)"', response.text)
+    variables = set(titles) - {'Licence', 'Readme'}
+    if not variables:
+        raise InventoryCheckError(f'The BARRA2 catalogue of {domain} {freq} lists no variables.')
+    return variables
 
 
 def _lookup_version(var: str, domain: str, freq: str, fixed: bool) -> str:
