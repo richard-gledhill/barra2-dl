@@ -170,10 +170,18 @@ def test_importing_mapping_first_works_despite_download_importing_mapping() -> N
         assert pool.submit(_import_mapping_first).result() == ['GridNode', 'nearest_nodes']
 
 
-def test_node_selection_type_matches_the_constant() -> None:
-    """The Literal type and the tuple of node selections list the same values."""
+@pytest.mark.parametrize(
+    ('type_name', 'constant'),
+    [
+        ('NodeSelection', 'BARRA2_NODE_SELECTIONS'),
+        ('OutputFormat', 'BARRA2_OUTPUT_FORMATS'),
+        ('DownloadFormat', 'BARRA2_DOWNLOAD_FORMATS'),
+    ],
+)
+def test_choice_type_matches_the_constant(type_name: str, constant: str) -> None:
+    """Each Literal type and its tuple of choices list the same values."""
     from typing import get_args
 
-    from barra2_dl.globals import BARRA2_NODE_SELECTIONS, NodeSelection
+    import barra2_dl.globals
 
-    assert get_args(NodeSelection.__value__) == BARRA2_NODE_SELECTIONS
+    assert get_args(getattr(barra2_dl.globals, type_name).__value__) == getattr(barra2_dl.globals, constant)

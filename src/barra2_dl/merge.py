@@ -15,7 +15,6 @@ import xarray as xr
 
 from barra2_dl.convert import wind_components_to_direction, wind_components_to_speed
 from barra2_dl.globals import (
-    _BARRA2_NODE_TOLERANCE,
     _BARRA2_OVERLAP_MIN,
     BARRA2_DOMAINS,
     BARRA2_FIXED_FREQ,
@@ -65,6 +64,10 @@ _UNIT_SUFFIX = re.compile(r'\[unit="(.*)"\]$')
 # written to every dataset
 _LICENSE = 'CC BY 4.0, Bureau of Meteorology'
 _REFERENCES = 'http://www.bom.gov.au/research/publications/researchreports/BRR-067.pdf'
+
+# How close, in degrees, a chosen node's latitude and longitude must be to a node of the grid to name it. Far below the
+# smallest spacing (0.04), so no two nodes are confused, and enough to forgive a value rounded by hand.
+_NODE_TOLERANCE = 1e-4
 # endregion
 
 
@@ -791,7 +794,7 @@ def _node_cell(lats: np.ndarray, lons: np.ndarray, node: LatLonPoint, domain: st
     """Return the (lat, lon) index of the grid node a chosen node names, or raise ValueError if it is not a node."""
     lat_index, lon_index = int(np.abs(lats - float(node.lat)).argmin()), int(np.abs(lons - float(node.lon)).argmin())
     off_lat, off_lon = abs(lats[lat_index] - float(node.lat)), abs(lons[lon_index] - float(node.lon))
-    if off_lat > _BARRA2_NODE_TOLERANCE or off_lon > _BARRA2_NODE_TOLERANCE:
+    if off_lat > _NODE_TOLERANCE or off_lon > _NODE_TOLERANCE:
         grid_lats, grid_lons = (grid.ravel() for grid in np.meshgrid(lats, lons, indexing='ij'))
         near = np.argsort(distance_km(float(node.lat), float(node.lon), grid_lats, grid_lons))[:4]
         listed = '; '.join(f'{grid_lats[k]!r}, {grid_lons[k]!r}' for k in near)
@@ -1229,9 +1232,6 @@ def _merge_suffix_columns(
     Returns:
         DataFrame: A DataFrame with the merged columns.
         If no suffix_x returns the original DataFrame.
-
-    Todo:
-        Add checks for multiple and mismatched suffixed columns
     """
     for column in df.columns:
         if column.endswith(suffix_x):
