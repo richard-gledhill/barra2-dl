@@ -971,6 +971,41 @@ def test_list_variables_invalid_arguments(domain: str | None, freq: str | None, 
         barra2_dl.download.list_variables(domain, freq)
 
 
+@pytest.mark.parametrize('preset', BARRA2_PRESETS)
+def test_list_variables_preset_lists_its_variables(preset: str) -> None:
+    """A preset gives exactly its own variables, fixed fields included, and the index starts again at 0."""
+    table = barra2_dl.download.list_variables('AUS-11', preset=preset)
+
+    assert set(table['var']) == set(BARRA2_PRESETS[preset])
+    assert list(table.index) == list(range(len(table)))
+
+
+def test_list_variables_preset_combines_with_the_other_filters() -> None:
+    """The preset narrows what the domain, frequency and search leave."""
+    table = barra2_dl.download.list_variables('AUS-11', '1hr', search='ua', preset='wind')
+
+    assert table['var'].tolist() == ['ua100m', 'ua150m', 'ua200m', 'ua250m', 'ua50m', 'uas']
+
+
+def test_list_variables_preset_lists_only_what_is_available() -> None:
+    """A preset with variables missing at a frequency is listed without them, not refused."""
+    table = barra2_dl.download.list_variables('AUST-04', '20min', preset='wind+density')
+
+    assert set(BARRA2_PRESETS['wind+density']) - set(table['var']) == {'ps', 'hurs'}
+
+
+def test_list_variables_preset_of_a_fixed_field() -> None:
+    """The site preset is a fixed field, so it is under fx and not 1hr."""
+    assert barra2_dl.download.list_variables('AUS-11', 'fx', preset='site')['var'].tolist() == ['sftlf']
+    assert barra2_dl.download.list_variables('AUS-11', '1hr', preset='site').empty
+
+
+def test_list_variables_unknown_preset() -> None:
+    """An unknown preset names the valid ones."""
+    with pytest.raises(ValueError, match=re.escape('Unknown preset <winds>. Presets: wind, wind+density,')):
+        barra2_dl.download.list_variables(preset='winds')
+
+
 def test_list_variables_returns_a_new_frame() -> None:
     """Editing the result changes neither the inventory nor the next call."""
     table = barra2_dl.download.list_variables()

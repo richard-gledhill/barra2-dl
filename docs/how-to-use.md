@@ -185,6 +185,7 @@ DataFrame with the columns `domain`, `freq`, `var`, `units`, `cell_methods` and 
 ```python
 barra2_dl.download.list_variables('AUST-04')  # one domain, all frequencies
 barra2_dl.download.list_variables('AUS-11', '1hr', search='gust')  # matches the name or description, ignoring case
+barra2_dl.download.list_variables('AUS-11', '1hr', preset='wind+density')  # the variables of a preset
 barra2_dl.download.list_variables(freq='fx')  # the fixed fields, such as orog
 
 barra2_dl.download.list_variables().to_csv('barra2_variables.csv', index=False)  # export the full list
@@ -192,6 +193,9 @@ barra2_dl.download.list_variables().to_csv('barra2_variables.csv', index=False) 
 
 `ua10m` and `va10m` are not listed: they are aliases of `uas` and `vas`. The list is as it was when your installed
 version of barra2-dl was built; the function doesn't ask the server.
+
+At AUST-04 `20min` some presets are only partly available, and `list_variables` lists the part that is. To check that a
+whole preset can be downloaded, use `preset_variables`, which raises an error if it can't.
 
 ### Output 1: the pandas DataFrame
 
