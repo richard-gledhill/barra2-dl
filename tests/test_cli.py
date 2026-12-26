@@ -128,12 +128,28 @@ def test_main_point_passes_its_options_to_the_engine(
     """The options become the site and settings of the run; those left out keep the engine's defaults."""
     install(monkeypatch)
 
-    code = main(_point(tmp_path, '--name', 'mast', '--format', 'netcdf', '--workers', '2', '--json'))
+    code = main(
+        _point(
+            tmp_path,
+            '--name',
+            'mast',
+            '--format',
+            'netcdf',
+            '--workers',
+            '2',
+            '--timeout',
+            '5',
+            '--retries',
+            '1',
+            '--json',
+        )
+    )
 
     (data,) = json.loads(capsys.readouterr().out)
     inputs = data['inputs']
     assert code == 0
     assert (inputs['name'], inputs['format'], inputs['workers'], inputs['preset']) == ('mast', 'netcdf', 2, 'wind')
+    assert (inputs['timeout'], inputs['retries']) == (5, 1)
     assert (inputs['domain'], inputs['freq'], inputs['selection']) == ('AUS-11', '1hr', 'nearest')
     assert [Path(path).parent for path in data['outputs']] == [tmp_path / 'out']
 

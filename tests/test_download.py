@@ -7,8 +7,10 @@ import re
 import shutil
 import threading
 from datetime import datetime
+from importlib.metadata import version
 from multiprocessing.pool import ThreadPool
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -68,7 +70,7 @@ def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 
 def _script_get(monkeypatch: pytest.MonkeyPatch, replies: list[_FakeResponse | Exception]) -> list[str]:
-    """Replace requests.get with one that gives each reply in turn (raising an exception), then repeats the last."""
+    """Replace Session.get with one that gives each reply in turn (raising an exception), then repeats the last."""
     requested: list[str] = []
 
     def _get(url: str, **_kwargs: object) -> _FakeResponse:
@@ -78,20 +80,20 @@ def _script_get(monkeypatch: pytest.MonkeyPatch, replies: list[_FakeResponse | E
             raise reply
         return reply
 
-    monkeypatch.setattr(barra2_dl.download.requests, 'get', _get)
+    monkeypatch.setattr(requests.Session, 'get', staticmethod(_get))
     return requested
 
 
 @pytest.fixture
 def fake_get(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Replace requests.get with a recorder returning a 200 response; the list collects requested URLs."""
+    """Replace requests.Session.get with a recorder returning a 200 response; the list collects requested URLs."""
     requested: list[str] = []
 
     def _get(url: str, **_kwargs: object) -> _FakeResponse:
         requested.append(url)
         return _FakeResponse()
 
-    monkeypatch.setattr(barra2_dl.download.requests, 'get', _get)
+    monkeypatch.setattr(requests.Session, 'get', staticmethod(_get))
     return requested
 
 
@@ -1037,7 +1039,7 @@ def _serve_catalogues(monkeypatch: pytest.MonkeyPatch, served: dict[tuple[str, s
         titles = [*served[(found.group(1), found.group(2))], 'Licence', 'Readme', 'Licence for BARRA2']
         return _FakeResponse(200, ''.join(CATALOGUE_LINK.format(title) for title in titles).encode())
 
-    monkeypatch.setattr(barra2_dl.download.requests, 'get', _get)
+    monkeypatch.setattr(requests.Session, 'get', staticmethod(_get))
     return requested
 
 
@@ -1112,7 +1114,7 @@ def test_resolve_variable_versions_reads_each_variables_version(monkeypatch: pyt
         assert found
         return _FakeResponse(200, _das_text(versions[found.group(1)]).encode())
 
-    monkeypatch.setattr(barra2_dl.download.requests, 'get', _get)
+    monkeypatch.setattr(requests.Session, 'get', staticmethod(_get))
 
     result = barra2_dl.download.resolve_variable_versions(['ua10m', 'ua50m'], 'AUS-11', '1hr')
 
@@ -1139,7 +1141,7 @@ def test_resolve_variable_versions_falls_back_to_latest(failure: str, monkeypatc
             return _FakeResponse(404, b'')
         return _FakeResponse(200, b'no such attribute')
 
-    monkeypatch.setattr(barra2_dl.download.requests, 'get', _get)
+    monkeypatch.setattr(requests.Session, 'get', staticmethod(_get))
 
     assert barra2_dl.download.resolve_variable_versions(['ua50m']) == {'ua50m': 'latest', 'orog': 'latest'}
 
@@ -1231,6 +1233,106 @@ def test_download_serial_empty_list(fake_get: list[str], tmp_path: Path) -> None
 # endregion
 
 
+# region request options
+class _SessionLog:
+    """Records each request's session, timeout and User-Agent, and how many sessions were closed."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, reply: _FakeResponse) -> None:
+        self.sessions: list[requests.Session] = []
+        self.timeouts: list[object] = []
+        self.closed: list[requests.Session] = []
+
+        def _get(session: requests.Session, _url: str, *, timeout: float) -> _FakeResponse:
+            self.sessions.append(session)
+            self.timeouts.append(timeout)
+            return reply
+
+        monkeypatch.setattr(requests.Session, 'get', _get)
+        monkeypatch.setattr(requests.Session, 'close', lambda session: self.closed.append(session))
+
+
+@pytest.mark.parametrize('download', ['download_serial', 'download_multithread'])
+def test_download_passes_the_timeout_and_retries(
+    download: str, monkeypatch: pytest.MonkeyPatch, sleeps: list[float], tmp_path: Path
+) -> None:
+    """Every attempt uses the timeout given, and the file is tried once more than the retries given."""
+    log = _SessionLog(monkeypatch, _FakeResponse(503, b'busy'))
+
+    (result,) = getattr(barra2_dl.download, download)([('https://x.test/a', 'a.csv')], tmp_path, timeout=5, retries=1)
+
+    assert (result.status, result.attempts) == ('failed', 2)
+    assert log.timeouts == [5, 5]
+    assert sleeps == [1]
+
+
+def test_download_no_retries(monkeypatch: pytest.MonkeyPatch, sleeps: list[float], tmp_path: Path) -> None:
+    """retries=0 makes one attempt."""
+    _script_get(monkeypatch, [_FakeResponse(503, b'busy')])
+
+    (result,) = barra2_dl.download.download_serial([('https://x.test/a', 'a.csv')], tmp_path, retries=0)
+
+    assert (result.attempts, sleeps) == (1, [])
+
+
+@pytest.mark.parametrize('download', ['download_serial', 'download_multithread'])
+@pytest.mark.parametrize('options', [{'timeout': 0}, {'timeout': float('inf')}, {'retries': -1}], ids=str)
+def test_download_rejects_unusable_request_options(
+    options: dict[str, float], download: str, fake_get: list[str], tmp_path: Path
+) -> None:
+    """A timeout or retry count that can't work is refused before any request."""
+    with pytest.raises(ValueError, match=next(iter(options))):
+        getattr(barra2_dl.download, download)([('https://x.test/a', 'a.csv')], tmp_path, **options)
+
+    assert fake_get == []
+
+
+def test_download_serial_reuses_one_identified_session(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """All files share a session, which names barra2-dl and its version to the server and is closed at the end."""
+    log = _SessionLog(monkeypatch, _FakeResponse())
+
+    barra2_dl.download.download_serial([(f'https://x.test/{i}', f'{i}.csv') for i in range(3)], tmp_path)
+
+    assert len(log.sessions) == 3
+    assert len(set(map(id, log.sessions))) == 1
+    assert log.sessions[0].headers['User-Agent'] == f'barra2-dl/{version("barra2-dl")}'
+    assert log.closed == log.sessions[:1]
+
+
+def test_download_multithread_gives_each_worker_its_own_session(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Two workers that are busy at the same time use two sessions, and both are closed."""
+    log = _SessionLog(monkeypatch, _FakeResponse())
+    both_busy = threading.Barrier(2, timeout=10)
+    recorded_get = requests.Session.get
+
+    def _get(session: requests.Session, url: str, **options: Any) -> requests.Response:
+        both_busy.wait()
+        return recorded_get(session, url, **options)
+
+    monkeypatch.setattr(requests.Session, 'get', _get)
+
+    barra2_dl.download.download_multithread(
+        [(f'https://x.test/{i}', f'{i}.csv') for i in range(2)], tmp_path, workers=2
+    )
+
+    assert len(set(map(id, log.sessions))) == 2
+    assert set(map(id, log.closed)) == set(map(id, log.sessions))
+
+
+def test_resolve_variable_versions_and_inventory_changes_pass_the_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The lookups take a timeout too."""
+    log = _SessionLog(monkeypatch, _FakeResponse(200, b'<catalogRef xlink:title="ua50m"/>'))
+
+    barra2_dl.download.resolve_variable_versions(['ua50m'], timeout=7)
+    barra2_dl.download.inventory_changes(timeout=7)
+
+    assert set(log.timeouts) == {7}
+
+
+# endregion
+
+
 # region download_multithread
 @live_network
 @pytest.mark.parametrize(('domain', 'freq'), DOMAIN_FREQS)
@@ -1309,9 +1411,9 @@ def test_download_results_come_back_in_input_order(
     """Each input has a result, in input order: downloaded, skipped or failed."""
     (tmp_path / 'file_1.csv').write_bytes(b'cached')
     monkeypatch.setattr(
-        barra2_dl.download.requests,
+        requests.Session,
         'get',
-        lambda url, **_k: _FakeResponse(404, b'') if url.endswith('/2') else _FakeResponse(),
+        staticmethod(lambda url, **_k: _FakeResponse(404, b'') if url.endswith('/2') else _FakeResponse()),
     )
     urlfilenames = [(f'https://example.test/{i}', f'file_{i}.csv') for i in range(4)]
 
@@ -1439,9 +1541,27 @@ def test_list_months_invalid_end() -> None:
 
 
 # region _download_file
+def _download_file(url: str, file_name: str, folder: Path, **options: Any) -> barra2_dl.download.FileResult:
+    """Call the helper under test with a session of its own."""
+    with requests.Session() as session:
+        return barra2_dl.download._download_file(url, file_name, folder, session=session, **options)
+
+
+def test_download_file_waits_double_up_to_a_minute(
+    monkeypatch: pytest.MonkeyPatch, sleeps: list[float], tmp_path: Path
+) -> None:
+    """More retries than the default keep doubling the wait, but never past 60 seconds."""
+    _script_get(monkeypatch, [_FakeResponse(503, b'busy')])
+
+    result = _download_file('https://example.test/a', 'a.csv', tmp_path, retries=8)
+
+    assert result.attempts == 9
+    assert sleeps == [1, 2, 4, 8, 16, 32, 60, 60]
+
+
 def test_download_file_writes_content(fake_get: list[str], tmp_path: Path) -> None:
     """A 200 response is saved as folder/file_name."""
-    barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
+    _download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert fake_get == ['https://example.test/a']
     assert (tmp_path / 'a.csv').read_bytes() == b'time,ua50m\n1,2.0\n'
@@ -1452,9 +1572,9 @@ def test_download_file_failed_status_writes_nothing(
     status_code: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A non-200 response is reported but not raised, and no file is created."""
-    monkeypatch.setattr(barra2_dl.download.requests, 'get', lambda *_a, **_k: _FakeResponse(status_code, b'error'))
+    monkeypatch.setattr(requests.Session, 'get', staticmethod(lambda *_a, **_k: _FakeResponse(status_code, b'error')))
 
-    barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
+    _download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert not (tmp_path / 'a.csv').exists()
 
@@ -1463,7 +1583,7 @@ def test_download_file_existing_file_is_skipped(fake_get: list[str], tmp_path: P
     """An existing file is neither re-fetched nor overwritten, so a re-run resumes."""
     (tmp_path / 'a.csv').write_bytes(b'original')
 
-    barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
+    _download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert fake_get == []
     assert (tmp_path / 'a.csv').read_bytes() == b'original'
@@ -1471,7 +1591,7 @@ def test_download_file_existing_file_is_skipped(fake_get: list[str], tmp_path: P
 
 def test_download_file_result_downloaded(fake_get: list[str], tmp_path: Path) -> None:
     """A download returns its filename, status, status code and the one attempt."""
-    result = barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
+    result = _download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert result == barra2_dl.download.FileResult('a.csv', 'downloaded', 200, 1)
 
@@ -1480,7 +1600,7 @@ def test_download_file_result_skipped(fake_get: list[str], tmp_path: Path) -> No
     """An existing file is reported as skipped, with no attempt."""
     (tmp_path / 'a.csv').write_bytes(b'original')
 
-    result = barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
+    result = _download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert result == barra2_dl.download.FileResult('a.csv', 'skipped')
 
@@ -1489,7 +1609,7 @@ def test_download_file_404_is_not_retried(monkeypatch: pytest.MonkeyPatch, sleep
     """A 404 fails at once: one attempt, no waiting, nothing written."""
     requested = _script_get(monkeypatch, [_FakeResponse(404, b'missing')])
 
-    result = barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
+    result = _download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert result == barra2_dl.download.FileResult('a.csv', 'failed', 404, 1, 'Status code: 404')
     assert len(requested) == 1
@@ -1508,7 +1628,7 @@ def test_download_file_retries_then_succeeds(
     """A transient failure is retried after 1 then 2 seconds, and a later success is written."""
     requested = _script_get(monkeypatch, [bad_reply, bad_reply, _FakeResponse()])
 
-    result = barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
+    result = _download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert result == barra2_dl.download.FileResult('a.csv', 'downloaded', 200, 3)
     assert len(requested) == 3
@@ -1537,7 +1657,7 @@ def test_download_file_gives_up_after_four_attempts(
     """Three retries (four attempts) waiting 1, 2 and 4 seconds, then a failed result: nothing is raised or written."""
     requested = _script_get(monkeypatch, [bad_reply])
 
-    result = barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
+    result = _download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert result == barra2_dl.download.FileResult('a.csv', 'failed', status_code, 4, error)
     assert len(requested) == 4
@@ -1548,7 +1668,7 @@ def test_download_file_gives_up_after_four_attempts(
 def test_download_file_missing_folder(fake_get: list[str], tmp_path: Path) -> None:
     """A missing folder raises before any request is made."""
     with pytest.raises(FileNotFoundError):
-        barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path / 'missing')
+        _download_file('https://example.test/a', 'a.csv', tmp_path / 'missing')
 
     assert fake_get == []
 
@@ -1557,9 +1677,9 @@ def test_download_file_empty_response_writes_nothing(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, tmp_path: Path
 ) -> None:
     """A 200 with an empty body is a failure: logged as an error, and nothing is written."""
-    monkeypatch.setattr(barra2_dl.download.requests, 'get', lambda *_a, **_k: _FakeResponse(200, b''))
+    monkeypatch.setattr(requests.Session, 'get', staticmethod(lambda *_a, **_k: _FakeResponse(200, b'')))
 
-    barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
+    _download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert list(tmp_path.iterdir()) == []
     errors = [record.getMessage() for record in caplog.records if record.levelno == logging.ERROR]
@@ -1579,14 +1699,14 @@ def test_download_file_write_interrupted_leaves_no_final_file(
     monkeypatch.setattr(Path, 'write_bytes', partial_write)
 
     with pytest.raises(OSError, match='disk full'):
-        barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
+        _download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert not (tmp_path / 'a.csv').exists()
 
 
 def test_download_file_success_leaves_no_part_file(fake_get: list[str], tmp_path: Path) -> None:
     """A finished download is renamed into place, so no .part file remains."""
-    barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
+    _download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert [path.name for path in tmp_path.iterdir()] == ['a.csv']
 
@@ -1595,7 +1715,7 @@ def test_download_file_overwrites_part_left_by_killed_run(fake_get: list[str], t
     """A .part file from a killed run is replaced by the next download."""
     (tmp_path / 'a.csv.part').write_bytes(b'half')
 
-    barra2_dl.download._download_file('https://example.test/a', 'a.csv', tmp_path)
+    _download_file('https://example.test/a', 'a.csv', tmp_path)
 
     assert [path.name for path in tmp_path.iterdir()] == ['a.csv']
     assert (tmp_path / 'a.csv').read_bytes() == b'time,ua50m\n1,2.0\n'

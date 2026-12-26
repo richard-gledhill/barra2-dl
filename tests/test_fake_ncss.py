@@ -37,5 +37,5 @@ def test_fake_fails_the_data_urls_it_is_told_to(monkeypatch: pytest.MonkeyPatch)
     """A data url containing the fail text gets a 404; another does not."""
     fake_ncss.install(monkeypatch, fail='tas')
 
-    assert requests.get('http://x/tas?var=tas&accept=csv_file', timeout=5).status_code == 404
-    assert requests.get('http://x/ua50m?var=ua50m&accept=csv_file', timeout=5).status_code == 200
+    assert requests.Session().get('http://x/tas?var=tas&accept=csv_file', timeout=5).status_code == 404
+    assert requests.Session().get('http://x/ua50m?var=ua50m&accept=csv_file', timeout=5).status_code == 200

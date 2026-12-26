@@ -95,7 +95,7 @@ def _serve(url: str, folder: Path) -> _Response:
 
 @pytest.fixture
 def ncss(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
-    """Replace requests.get with a fake NCSS server for the fixed fields; the list collects the requested urls."""
+    """Replace Session.get with a fake NCSS server for the fixed fields; the list collects the requested urls."""
     served = tmp_path / 'served'
     served.mkdir()
     requested: list[str] = []
@@ -104,7 +104,7 @@ def ncss(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
         requested.append(url)
         return _serve(url, served)
 
-    monkeypatch.setattr(barra2_dl.download.requests, 'get', _get)
+    monkeypatch.setattr(requests.Session, 'get', staticmethod(_get))
     monkeypatch.setattr(barra2_dl.download.time, 'sleep', lambda _seconds: None)
     return requested
 
@@ -592,7 +592,7 @@ def test_nearest_nodes_when_the_server_fails_raises_after_the_retries(
         attempts.append(url)
         return _Response(503)
 
-    monkeypatch.setattr(barra2_dl.download.requests, 'get', _fail)
+    monkeypatch.setattr(requests.Session, 'get', staticmethod(_fail))
 
     with pytest.raises(NodeLookupError, match='orog'):
         nearest_nodes(POINT, 'AUS-11')

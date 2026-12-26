@@ -100,9 +100,9 @@ _STATUS_LOG_LEVELS = {
     'failed': logging.ERROR,
 }
 
-# the settings a site may override; cache, out and workers belong to the whole project
+# the settings a site may override; the others belong to the whole project
 _SITE_SETTINGS = ('domain', 'freq', 'preset', 'node_selection', 'format', 'download', 'start', 'end')
-_PROJECT_SETTINGS = ('cache', 'out', 'workers')
+_PROJECT_SETTINGS = ('cache', 'out', 'workers', 'timeout', 'retries')
 _TEXT_SETTINGS = ('domain', 'freq', 'preset', 'node_selection', 'format', 'download')
 _POINT_KEYS = ('lat', 'lon')
 _BOX_KEYS = ('north', 'south', 'east', 'west')
@@ -134,6 +134,8 @@ class Settings:
         cache: Folder for the downloaded files.
         out: Folder for the outputs and run summaries.
         workers: Parallel downloads. None (default) is download.default_workers() on the machine that runs it.
+        timeout: Seconds to wait for the server on each request.
+        retries: How many times to retry a file after a timeout, connection error, server error or empty response.
     """
 
     start: date
@@ -147,6 +149,8 @@ class Settings:
     cache: Path = Path('cache')
     out: Path = Path('output')
     workers: int | None = None
+    timeout: float = 20
+    retries: int = 3
 
 
 @dataclass(frozen=True)
@@ -414,6 +418,8 @@ def project_to_dict(project: Project) -> dict[str, Any]:
             'end': settings.end.isoformat(),
             'cache': str(settings.cache),
             'out': str(settings.out),
+            'timeout': settings.timeout,
+            'retries': settings.retries,
             **({} if settings.workers is None else {'workers': settings.workers}),
         },
         'site': [_site_to_dict(site) for site in project.sites],
@@ -671,7 +677,13 @@ def _fetch(
     urlfilenames = _urlfilenames(site, settings)
     try:
         files = download_multithread(
-            urlfilenames, settings.cache, workers=settings.workers, progress=progress, cancel=cancel
+            urlfilenames,
+            settings.cache,
+            workers=settings.workers,
+            progress=progress,
+            cancel=cancel,
+            timeout=settings.timeout,
+            retries=settings.retries,
         )
     except CacheMismatchError as error:
         refused = [FileResult(name, 'failed', error=reason) for name, reason in error.problems]
@@ -684,7 +696,7 @@ def _fetch(
         return finish(error='No data files could be downloaded; see the file results.'), None
     try:
         variables = preset_variables(settings.preset, settings.domain, settings.freq)
-        versions = resolve_variable_versions(variables, settings.domain, settings.freq)
+        versions = resolve_variable_versions(variables, settings.domain, settings.freq, timeout=settings.timeout)
         data = replace(data, variable_versions=versions)
         merged = _merge(site, settings, urlfilenames, versions)
         data = replace(data, nodes=_nodes(merged.dataset, _selection(site, settings)))
@@ -723,7 +735,7 @@ def _settings_from_dict(data: Mapping[str, Any], base_dir: Path, problems: list[
 
 
 def _project_values(data: Mapping[str, Any], base_dir: Path, problems: list[Problem]) -> dict[str, Any]:
-    """Return the cache, out and workers settings from a [settings] table, adding to problems."""
+    """Return the project-wide settings from a [settings] table, adding to problems."""
     values: dict[str, Any] = {'cache': base_dir / Settings.cache, 'out': base_dir / Settings.out}
     for key in ('cache', 'out'):
         if key in data:
@@ -731,12 +743,16 @@ def _project_values(data: Mapping[str, Any], base_dir: Path, problems: list[Prob
                 values[key] = base_dir / data[key]
             else:
                 problems.append(Problem(None, key, 'Must be a folder path in quotes.'))
-    if 'workers' in data:
-        workers = data['workers']
-        if isinstance(workers, int) and not isinstance(workers, bool):
-            values['workers'] = workers
-        else:
-            problems.append(Problem(None, 'workers', 'Must be a whole number.'))
+    for key, kind, message in (
+        ('workers', int, 'Must be a whole number.'),
+        ('timeout', int | float, 'Must be a number of seconds.'),
+        ('retries', int, 'Must be a whole number.'),
+    ):
+        if key in data:
+            if isinstance(data[key], kind) and not isinstance(data[key], bool):
+                values[key] = data[key]
+            else:
+                problems.append(Problem(None, key, message))
     return values
 
 
@@ -876,8 +892,18 @@ def _value_problems(settings: Settings) -> list[tuple[str, str]]:
         problems.append(('download', f'Use one of: {", ".join(BARRA2_DOWNLOAD_FORMATS)}.'))
     if settings.start > settings.end:
         problems.append(('start', 'start must not be after end.'))
+    return problems + _request_problems(settings)
+
+
+def _request_problems(settings: Settings) -> list[tuple[str, str]]:
+    """Return the (key, message) of each faulty setting for how files are requested."""
+    problems: list[tuple[str, str]] = []
     if settings.workers is not None and settings.workers < 1:
         problems.append(('workers', 'Use a whole number, at least 1.'))
+    if not 0 < settings.timeout < math.inf:
+        problems.append(('timeout', 'Use a number of seconds above 0.'))
+    if settings.retries < 0:
+        problems.append(('retries', 'Use a whole number, 0 or more.'))
     return problems
 
 
@@ -1140,6 +1166,8 @@ def _inputs(site: Site, settings: Settings) -> dict[str, Any]:
         'cache': str(settings.cache),
         'out': str(settings.out),
         'workers': settings.workers,
+        'timeout': settings.timeout,
+        'retries': settings.retries,
     }
 
 

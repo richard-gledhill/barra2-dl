@@ -132,6 +132,7 @@ class GuiApp:
         active: Index in sites of the one being worked on.
         results: The latest run summary of each site, as HTML, by site name.
         cancel: Set to stop a run; None when no run is going.
+        request_options: The timeout and retries of an imported project, which the form has no box for.
         layout: The form and the map, to show in a cell.
     """
 
@@ -167,6 +168,7 @@ class GuiApp:
     active: int = 0
     results: dict[str, str] = field(default_factory=dict)
     cancel: threading.Event | None = None
+    request_options: dict[str, Any] = field(default_factory=dict)
     loading: bool = False  # True while widgets are set from a site, so their observers stay quiet
     markers: list[Any] = field(default_factory=list)
     node_layers: list[Any] = field(default_factory=list)
@@ -619,6 +621,7 @@ def _settings(app: GuiApp) -> Settings:
         cache=_folder(app, values['cache'], 'cache'),
         out=_folder(app, values['out'], 'out'),
         workers=_workers(values['workers']),
+        **app.request_options,
     )
 
 
@@ -1035,6 +1038,7 @@ def _apply_project(app: GuiApp, project: Project, name: str, active: int = 0) ->
         fields['workers'].value = '' if settings.workers is None else str(settings.workers)
     finally:
         app.loading = False
+    app.request_options = {'timeout': settings.timeout, 'retries': settings.retries}
     _show_sites(app, imported, area, min(active, len(imported) - 1))
     if name:
         _say(app, '\n'.join([f'Imported {name}: {len(imported)} site(s).', *notes]), ok=not notes)

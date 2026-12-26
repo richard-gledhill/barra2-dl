@@ -154,7 +154,7 @@ def _callers() -> Iterator[CodeType]:
 
 
 def make_get(fail: str = '') -> Callable[..., _Response]:
-    """Return a stand-in for requests.get; a url containing fail gets a 404."""
+    """Return a stand-in for requests.Session.get; a url containing fail gets a 404."""
 
     def get(url: str, **_kwargs: object) -> _Response:
         query = {key: values[0] for key, values in parse_qs(urlsplit(url).query).items()}
@@ -174,10 +174,10 @@ def make_get(fail: str = '') -> Callable[..., _Response]:
 
 
 def install(monkeypatch: pytest.MonkeyPatch, fail: str = '') -> None:
-    """Replace requests.get with the fake server, and the variable-version lookup with a fixed answer."""
-    monkeypatch.setattr(requests, 'get', make_get(fail))
+    """Replace requests.Session.get with the fake server, and the variable-version lookup with a fixed answer."""
+    monkeypatch.setattr(requests.Session, 'get', staticmethod(make_get(fail)))
     monkeypatch.setattr(
         barra2_dl.project,
         'resolve_variable_versions',
-        lambda variables, *_args: dict.fromkeys([*variables, 'orog'], VERSION),
+        lambda variables, *_args, **_kwargs: dict.fromkeys([*variables, 'orog'], VERSION),
     )

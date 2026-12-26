@@ -8,10 +8,12 @@ import os
 import re
 import threading
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
+from importlib.metadata import version
 from multiprocessing.pool import ThreadPool
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -65,8 +67,8 @@ __all__ = [
 # region Constants and types
 type URLFilenamePair = tuple[str, str]
 
-# seconds to wait before each retry of a timeout, connection error, server error (5xx) or empty response
-_RETRY_DELAYS = (1, 2, 4)
+# the longest wait before a retry, in seconds; the waits double from 1
+_MAX_RETRY_DELAY = 60
 
 # how far a cached point's requested location may differ from the request, in degrees: NCSS writes 3 decimals
 _POINT_TOLERANCE = 0.0005
@@ -481,13 +483,16 @@ def list_variables(
     return table.reset_index(drop=True)
 
 
-def inventory_changes() -> list[InventoryChange]:
+def inventory_changes(*, timeout: float = 60) -> list[InventoryChange]:
     """Compare the variables BARRA2 serves now with the list this version of barra2-dl was built with.
 
     One small request is made to the THREDDS catalogue for each domain and frequency in BARRA2_FREQS, and for each
     domain's fixed fields. It only reports: the installed list (BARRA2_VARS) doesn't change, and an added variable can
     be downloaded once a barra2-dl release lists it. Nothing else in the library calls this. Only names are
     compared, not units or descriptions.
+
+    Args:
+        timeout (float): Seconds to wait for the server on each request. Default 60.
 
     Returns:
         list[InventoryChange]: One entry per domain and frequency that differs, empty if the list is up to date.
@@ -496,10 +501,11 @@ def inventory_changes() -> list[InventoryChange]:
         InventoryCheckError: If the server can't be reached or a catalogue lists no variables.
     """
     changes = []
-    for (domain, freq), listed in BARRA2_VARS.items():
-        served = _server_variables(domain, freq)
-        if served != listed:
-            changes.append(InventoryChange(domain, freq, sorted(served - listed), sorted(listed - served)))
+    with _new_session() as session:
+        for (domain, freq), listed in BARRA2_VARS.items():
+            served = _server_variables(domain, freq, session, timeout)
+            if served != listed:
+                changes.append(InventoryChange(domain, freq, sorted(served - listed), sorted(listed - served)))
     return changes
 
 
@@ -507,6 +513,8 @@ def resolve_variable_versions(
     barra2_vars: list,
     domain: str = 'AUS-11',
     freq: str = '1hr',
+    *,
+    timeout: float = 20,
 ) -> dict[str, str]:
     """Look up the dataset version that 'latest' resolves to for each variable, for recording in the output.
 
@@ -518,6 +526,7 @@ def resolve_variable_versions(
         barra2_vars (list): Variables as given to point_data_urlfilenames; aliases (ua10m) are resolved to server names.
         domain (str): BARRA2 domain, a key of BARRA2_DOMAINS. Default 'AUS-11'.
         freq (str): BARRA2 frequency available for the domain in BARRA2_FREQS. Default '1hr'.
+        timeout (float): Seconds to wait for the server on each request. Default 20.
 
     Returns:
         dict[str, str]: The version of each variable under its server name, e.g. {'ua50m': 'v20240516'}. The node
@@ -530,8 +539,13 @@ def resolve_variable_versions(
     server_vars = list(dict.fromkeys(BARRA2_VAR_ALIASES.get(var, var) for var in barra2_vars))
     variables = list(dict.fromkeys([*server_vars, *(BARRA2_FIXED_VARS_AUTO if server_vars else [])]))
     fixed_available = BARRA2_VARS[(domain, BARRA2_FIXED_FREQ)]
-    with ThreadPool(min(4, max(1, len(variables)))) as pool:
-        found = pool.starmap(_lookup_version, [(var, domain, freq, var in fixed_available) for var in variables])
+
+    with _thread_sessions() as session, ThreadPool(min(4, max(1, len(variables)))) as pool:
+
+        def look_up(var: str) -> str:
+            return _lookup_version(var, domain, freq, var in fixed_available, session(), timeout)
+
+        found = pool.map(look_up, variables)
     return dict(zip(variables, found, strict=True))
 
 
@@ -541,10 +555,12 @@ def download_serial(
     *,
     progress: ProgressCallback | None = None,
     cancel: threading.Event | None = None,
+    timeout: float = 20,
+    retries: int = 3,
 ) -> list[FileResult]:
     """Download all files from urls in list of URLFilenamePairs and save it as folder_path/filename, using a loop.
 
-    A file already in folder_path is skipped. A failed file is retried (see _download_file), then reported in its
+    A file already in folder_path is skipped. A failed file is retried (see retries), then reported in its
     result and logged, never raised, so one bad month doesn't stop the rest.
 
     Args:
@@ -553,6 +569,9 @@ def download_serial(
         progress (ProgressCallback | None): Called as progress(done, total, result) once per file, in order.
         cancel (threading.Event | None): Once set, no new request starts and the files not yet attempted come back as
             cancelled.
+        timeout (float): Seconds to wait for the server to connect, and between bytes of its response. Default 20.
+        retries (int): How many times to retry a file after a timeout, connection error, server error (5xx) or empty
+            response, waiting 1, 2, 4... seconds (at most 60) before each. 0 turns retries off. Default 3.
 
     Returns:
         list[FileResult]: One result per input, in input order.
@@ -560,17 +579,21 @@ def download_serial(
     Raises:
         CacheMismatchError: If a file already in folder_path holds another location than the url requests, or can't be
             read. Raised before any request, with every failing file listed.
+        ValueError: If timeout is not above 0 or retries is below 0.
 
     References:
         https://opensourceoptions.com/use-python-to-download-multiple-files-or-urls-in-parallel/
         https://medium.com/towards-data-science/use-python-to-download-multiple-files-or-urls-in-parallel-1759da9d6535
     """
+    _check_request_options(timeout, retries)
     _check_cache(urlfilenames, folder_path)
     # download multiple files in loop
     t0 = time.time()
-    results = _collect(
-        map(partial(_fetch, folder_path=folder_path, cancel=cancel), urlfilenames), len(urlfilenames), progress
-    )
+    with _thread_sessions() as session:
+        fetch = partial(
+            _fetch, folder_path=folder_path, cancel=cancel, session=session, timeout=timeout, retries=retries
+        )
+        results = _collect(map(fetch, urlfilenames), len(urlfilenames), progress)
     logger.info(f'Download time: <{time.time() - t0}>')
     return results
 
@@ -593,6 +616,8 @@ def download_multithread(
     workers: int | None = None,
     progress: ProgressCallback | None = None,
     cancel: threading.Event | None = None,
+    timeout: float = 20,
+    retries: int = 3,
 ) -> list[FileResult]:
     """Download all files from urls in list of URLFilenamePairs and save it as folder_path/filename, using multithread.
 
@@ -606,6 +631,9 @@ def download_multithread(
         progress (ProgressCallback | None): Called as progress(done, total, result) once per file, in order.
         cancel (threading.Event | None): Once set, no new request starts, the files not yet attempted come back as
             cancelled, and requests already under way finish.
+        timeout (float): Seconds to wait for the server to connect, and between bytes of its response. Default 20.
+        retries (int): How many times to retry a file after a timeout, connection error, server error (5xx) or empty
+            response, waiting 1, 2, 4... seconds (at most 60) before each. 0 turns retries off. Default 3.
 
     Returns:
         list[FileResult]: One result per input, in input order.
@@ -613,16 +641,21 @@ def download_multithread(
     Raises:
         CacheMismatchError: If a file already in folder_path holds another location than the url requests, or can't be
             read. Raised before any request, with every failing file listed.
+        ValueError: If timeout is not above 0 or retries is below 0.
 
     References:
         https://opensourceoptions.com/use-python-to-download-multiple-files-or-urls-in-parallel/
         https://medium.com/towards-data-science/use-python-to-download-multiple-files-or-urls-in-parallel-1759da9d6535
     """
+    _check_request_options(timeout, retries)
     _check_cache(urlfilenames, folder_path)
     # download multiple files in parallel
     t0 = time.time()
-    with ThreadPool(max(1, default_workers() if workers is None else workers)) as pool:
-        fetch = partial(_fetch, folder_path=folder_path, cancel=cancel)
+    pool_size = max(1, default_workers() if workers is None else workers)
+    with _thread_sessions() as session, ThreadPool(pool_size) as pool:
+        fetch = partial(
+            _fetch, folder_path=folder_path, cancel=cancel, session=session, timeout=timeout, retries=retries
+        )
         results = _collect(pool.imap(fetch, urlfilenames), len(urlfilenames), progress)
     logger.info(f'Download time: <{time.time() - t0}>')
     return results
@@ -770,12 +803,50 @@ def _suggest_variables(unknown: list[str], domain: str, freq: str) -> str:
     return f' Close matches: {listing}.' if listing else ''
 
 
-def _server_variables(domain: str, freq: str) -> set[str]:
+def _check_request_options(timeout: float, retries: int) -> None:
+    """Raise ValueError if the timeout or the number of retries can't be used."""
+    if not 0 < timeout < float('inf'):
+        raise ValueError(f'timeout must be a number of seconds above 0; got {timeout}.')
+    if retries < 0:
+        raise ValueError(f'retries must be 0 or more; got {retries}.')
+
+
+def _new_session() -> requests.Session:
+    """Return a session, which reuses its connection and tells the server that barra2-dl is asking."""
+    session = requests.Session()
+    session.headers['User-Agent'] = f'barra2-dl/{version("barra2-dl")}'
+    return session
+
+
+@contextmanager
+def _thread_sessions() -> Iterator[Callable[[], requests.Session]]:
+    """Give a function that returns the calling thread's own session; every session is closed at the end.
+
+    requests doesn't promise that a session can be shared between threads.
+    """
+    local = threading.local()
+    opened: list[requests.Session] = []
+
+    def session() -> requests.Session:
+        if not hasattr(local, 'session'):
+            local.session = _new_session()
+            opened.append(local.session)
+        found: requests.Session = local.session
+        return found
+
+    try:
+        yield session
+    finally:
+        for each in opened:
+            each.close()
+
+
+def _server_variables(domain: str, freq: str, session: requests.Session, timeout: float = 60) -> set[str]:
     """Return the variables in the THREDDS catalogue of one domain and frequency ('fx' for the fixed fields)."""
     folder = BARRA2_URL.split('/{var}/', 1)[0].replace('/ncss/grid/', '/catalog/')
     url = folder.format(domain=domain, model=BARRA2_DOMAINS[domain], freq=freq) + '/catalog.xml'
     try:
-        response = requests.get(url, timeout=60)
+        response = session.get(url, timeout=timeout)
     except requests.RequestException as error:
         raise InventoryCheckError(f'Could not reach the BARRA2 catalogue of {domain} {freq}: {error}') from error
     if response.status_code != 200:
@@ -790,13 +861,13 @@ def _server_variables(domain: str, freq: str) -> set[str]:
     return variables
 
 
-def _lookup_version(var: str, domain: str, freq: str, fixed: bool) -> str:
+def _lookup_version(var: str, domain: str, freq: str, fixed: bool, session: requests.Session, timeout: float) -> str:
     """Return the variable_version attribute of one variable's file (any month), or 'latest' if it can't be read."""
     template = _BARRA2_URL_FX if fixed else BARRA2_URL
     url = template.split('?', 1)[0].replace('/ncss/grid/', '/dodsC/')
     url = url.format(domain=domain, model=BARRA2_DOMAINS[domain], freq=freq, var=var, year=2020, month=1) + '.das'
     try:
-        response = requests.get(url, timeout=20)
+        response = session.get(url, timeout=timeout)
     except requests.RequestException as error:
         logger.warning(f'Could not resolve the version of <{var}>: {error}')
         return 'latest'
@@ -846,12 +917,20 @@ def _list_months(
     return pd.date_range(start=first_of_start_month, end=end_datetime, freq=freq).tolist()
 
 
-def _fetch(urlfilename: URLFilenamePair, *, folder_path: str | Path, cancel: threading.Event | None) -> FileResult:
+def _fetch(
+    urlfilename: URLFilenamePair,
+    *,
+    folder_path: str | Path,
+    cancel: threading.Event | None,
+    session: Callable[[], requests.Session],
+    timeout: float,
+    retries: int,
+) -> FileResult:
     """Download one file unless the run was cancelled, in which case say so without a request."""
     url, filename = urlfilename
     if cancel is not None and cancel.is_set():
         return FileResult(filename, 'cancelled')
-    return _download_file(url, filename, folder_path)
+    return _download_file(url, filename, folder_path, session=session(), timeout=timeout, retries=retries)
 
 
 def _collect(results: Iterable[FileResult], total: int, progress: ProgressCallback | None) -> list[FileResult]:
@@ -868,11 +947,15 @@ def _download_file(
     url: str,
     file_name: str,
     folder_path: str | Path,
+    *,
+    session: requests.Session,
+    timeout: float = 20,
+    retries: int = 3,
 ) -> FileResult:
     """Download the file from the url and save it as folder_path/filename.
 
     An existing file is skipped. A timeout, connection error, server error (5xx) or empty response is retried after
-    each of _RETRY_DELAYS seconds, so up to four attempts; any other status (404 included) is not retried. The final
+    1, 2, 4... seconds, at most _MAX_RETRY_DELAY; any other status (404 included) is not retried. The final
     failure is logged as an error and returned in the result, never raised. The response is written to <file_name>.part
     and renamed, so the final name only ever holds a complete response.
 
@@ -880,6 +963,9 @@ def _download_file(
         url (str): The URL of the file to be downloaded.
         file_name (str): The name to save the downloaded file.
         folder_path (str | Path): The path where the file should be saved.
+        session (requests.Session): The session to make the requests with.
+        timeout (float): Seconds to wait for the server.
+        retries (int): How many times to retry.
 
     Returns:
         FileResult: downloaded, skipped or failed, with the last status code, the attempts made and any error.
@@ -906,7 +992,7 @@ def _download_file(
     while True:
         attempt += 1
         try:
-            response = requests.get(url, timeout=20)
+            response = session.get(url, timeout=timeout)
         except requests.RequestException as exception:
             status_code, error, retry = None, f'{type(exception).__name__}: {exception}', True
         else:
@@ -920,9 +1006,9 @@ def _download_file(
                 return FileResult(file_name, 'downloaded', status_code, attempt)
             error = 'The response was empty.' if status_code == 200 else f'Status code: {status_code}'
             retry = status_code == 200 or status_code >= 500
-        if not retry or attempt > len(_RETRY_DELAYS):
+        if not retry or attempt > retries:
             break
-        time.sleep(_RETRY_DELAYS[attempt - 1])
+        time.sleep(min(2 ** (attempt - 1), _MAX_RETRY_DELAY))
     logger.error(f'<{file_name}> Failed to download. {error}')
     return FileResult(file_name, 'failed', status_code, attempt, error)
 
