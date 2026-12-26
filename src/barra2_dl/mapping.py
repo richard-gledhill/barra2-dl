@@ -574,7 +574,8 @@ def inverse_distance_weights(distances: np.ndarray, tolerance: float = 1e-6) -> 
     """
     on_node = distances < tolerance
     weights = on_node.astype(float) if on_node.any() else 1 / distances
-    return weights / weights.sum()
+    normalised: np.ndarray = weights / weights.sum()
+    return normalised
 
 
 # endregion
